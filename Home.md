@@ -48,6 +48,8 @@ Tribute to [Claude Debussy](https://en.wikipedia.org/wiki/Claude_Debussy), famou
 - Debussy Framework (aka Debussy Airflow Plugin): Airflow library with custom hooks, sensors, and operators.
 - Debussy CLI: app responsible to parse yaml config files, generating the corresponding artifacts (data pipeline code, database tables, etc).
 
+<img src="https://github.com/DotzInc/debussy_concert/blob/master/docs/images/debussy_architecture.jpg" />
+
 ### Debussy works by:
 
 - Providing a semantic model to abstract the development of data pipeline templates among distinct tools.
