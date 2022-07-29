@@ -1,4 +1,4 @@
-<img src="https://github.com/DotzInc/debussy_concert/blob/master/Debussy.png" width="200" height="200" />
+<img src="https://github.com/DotzInc/debussy_concert/blob/master/docs/images/debussy_logo.png" width="200" height="200" />
 
 ## Debussy
 1. <a href="#what">What Is Debussy?</a>
