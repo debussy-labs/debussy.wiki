@@ -43,7 +43,8 @@ Tribute to [Claude Debussy](https://en.wikipedia.org/wiki/Claude_Debussy), famou
 
 ## How Debussy works?
 
-### Architecture components:
+### Architecture components
+
 - Debussy Concert: data engineering framework with code generation for orchestration tools - currently only for Airflow, others on Roadmap.
 - Debussy Framework (aka Debussy Airflow Plugin): Airflow library with custom hooks, sensors, and operators.
 - Debussy CLI: app responsible to parse yaml config files, generating the corresponding artifacts (data pipeline code, database tables, etc).
