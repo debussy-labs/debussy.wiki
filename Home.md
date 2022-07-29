@@ -3,7 +3,9 @@
 ## Debussy
 1. <a href="#what">What Is Debussy?</a>
 2. <a href="#purpose">What Is Debussy For?</a>
-3. <a href="#problem">How Debussy works?</a>
+3. <a href="#architecture">How Debussy works?</a>
+
+<a name="what" />
 
 ## What Is Debussy?
 
@@ -12,6 +14,8 @@ With the rise of the Modern Data Platforms, much time has been spent on discussi
 However, even with the existence of a diverse ecosystem of tools and methodologies, data pipelines remains a partially solved issue - which should've been solved by now! Data Engineers still struggle regarding integrating different tools, and avoiding reinventing the wheel each time a new data pipeline is required.
 
 With that in mind, we at Dotz Inc. developed Debussy: a low-code data engineering framework, that aims to be easy to use and extensible, while following the best practices of OOP and each underlying tool.
+
+<a name="purpose" />
 
 ## What Is Debussy For?
 
@@ -34,6 +38,8 @@ The following links provide more context around Debussy and the challenges that 
 ### Why Debussy?
 
 Tribute to [Claude Debussy](https://en.wikipedia.org/wiki/Claude_Debussy), famous French composer, seen as the first Impressionist composer, and among the most influential composers of the late 19th and early 20th centuries. The framework acts as a composer, automatically generating (composing) our data pipelines (aka. compositions) from templates, hence it's name!
+
+<a name="architecture" />
 
 ## How Debussy works?
 
