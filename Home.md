@@ -50,12 +50,12 @@ Tribute to [Claude Debussy](https://en.wikipedia.org/wiki/Claude_Debussy), famou
 
 <img src="https://github.com/DotzInc/debussy_concert/blob/master/docs/images/debussy_architecture.jpg" />
 
-### Debussy works by:
+Debussy works by:
 
 - Providing a semantic model to abstract the development of data pipeline templates among distinct tools.
 - DRY (Don't Repeat Yourself): avoid the development of unnecessary and redundant code every time a new data pipeline is required.
 
-### Semantic Model:
+### Semantic Model
 - Composition: data pipeline – a DAG in Airflow.
 - Movement: major part of a data pipeline (e.g ingestion of a table). Use of TaskGroups, acting as a “parent” of the whole group.
 - Phrase: logical unit of part of the pipeline (e.g. SodaDataQuality), defined as a TaskGroup.
