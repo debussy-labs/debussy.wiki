@@ -43,6 +43,19 @@ Tribute to [Claude Debussy](https://en.wikipedia.org/wiki/Claude_Debussy), famou
 
 ## How Debussy works?
 
+### Overview
+The framework's philosophy is to persist¹ the data after each transformation.
+
+With this philosophy in mind, the framework prioritizes ELT (Extract, Load, Transform) over ETL.
+
+Data ingestion pipelines must implement a step of extracting the source data and persisting it in the Raw Vault layer on parquet whenever the data is loaded (duplicating the data when necessary), without making transformations to the content. Some adjusments to the data may be necessary to load the data in the parquet format. Then the file is loaded into the raw layer, removing the duplicate processing (data may still have duplicates!)
+
+The Reverse ETL pipeline in turn must extract the data from the data lakehouse and take it to the Reverse ETL dataset, where all the data must be persisted after the actual transformations. After that, the data must be taken to a storage layer in the format closest to what it will be sent to the destination. For example, in case of sending a CSV file to an SFTP, the CSV file that will be sent must be saved, in case of making a call in a REST endpoint, the body of the request must be saved as JSON. When the Reverse ETL targets another database, the .SQL with the record insertion code must be saved.
+
+The Transformation pipeline (still to be developed) will be done using dbt software (Data Build Tool)
+
+¹ Persisted data can be discarded after some time, for example after 6 months it can go to cheaper storage and after 2 years it can be removed from a certain layer
+
 ### Architecture components
 
 - Debussy Concert: data engineering framework with code generation for orchestration tools - currently only for Airflow, others on Roadmap.
