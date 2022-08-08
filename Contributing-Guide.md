@@ -24,13 +24,3 @@ For development or trying out Debussy, we recommend using [Astro](https://github
 * Python 3.8.x or 3.9.x: https://wiki.python.org/moin/BeginnersGuide/Download
 * gcloud SDK (for interacting with GCP): https://cloud.google.com/sdk/docs/install
 * Apache Airflow: https://airflow.apache.org/
-
-## Attribution
-
-This Code of Conduct is adapted from the [Contributor Covenant][homepage], version 1.4,
-available at https://www.contributor-covenant.org/version/1/4/code-of-conduct.html
-
-[homepage]: https://www.contributor-covenant.org
-
-For answers to common questions about this code of conduct, see
-https://www.contributor-covenant.org/faq
