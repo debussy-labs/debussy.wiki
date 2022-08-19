@@ -10,7 +10,7 @@ On Airflow, Debussy Concert implements Movements as [TaskGroups](https://www.ast
 
 **Phrase** is a logical unit, part of a Movement (e.g. `IngestionSourceToRawVaultStoragePhrase`). In music theory, a [phrase](https://en.wikipedia.org/wiki/Phrase_(music)) is "a unit of musical meter that has a complete musical sense of its own, built from figures, motifs, and cells, and combining to form melodies, periods and larger sections". On Airflow, Debussy Concert also implements Phrases through the use of TaskGroups.
 
-**Motif** is the smallest unit of work, consisting of an operator or small set of cohesive operators, that (together) executes a single operation (e.g. `CreateDataprocClusterMotif`). In music theory, a [motif](https://en.wikipedia.org/wiki/Motif_(music)) (also motive) is "a short musical phrase, a salient recurring figure, musical fragment or succession of notes that has some special importance in or is characteristic of a composition (...) considered the smallest structural unit possessing identity".
+**Motif** is the smallest unit of work, consisting of an [operator](https://airflow.apache.org/docs/apache-airflow/stable/concepts/operators.html) or small set of cohesive operators, that (together) executes a single operation (e.g. `CreateDataprocClusterMotif`). In music theory, a [motif](https://en.wikipedia.org/wiki/Motif_(music)) (also motive) is "a short musical phrase, a salient recurring figure, musical fragment or succession of notes that has some special importance in or is characteristic of a composition (...) considered the smallest structural unit possessing identity".
 
 Environment definition
 ======================
@@ -164,7 +164,7 @@ Alternatively, the whole composition could be defined directly though your DAG c
 Table schema definition
 =======================
 
-Finaly, we need to define the schema of the tables we wan't to ingest in our Data Lakehouse. The schema must be compliant with BigQuery data types. All records that start with an underscore are metadata used for partitioning and required by the `jdbc_to_gcs_hash_key` PySpark script.
+Finaly, we need to define the schema of the tables we wan't to ingest in our Data Lakehouse. The schema must be compliant with [BigQuery data types](https://cloud.google.com/bigquery/docs/reference/standard-sql/data-types). All records that start with an underscore are metadata used for partitioning and required by the `jdbc_to_gcs_hash_key` PySpark script. You can check our PySpark scripts [here](https://github.com/DotzInc/debussy_concert/tree/master/examples/dataproc_scripts/jdbc-to-gcs).
 
 ```yaml
 fields:
