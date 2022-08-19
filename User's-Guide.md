@@ -99,15 +99,26 @@ Now we need to define the Composition parameters on the `composition.yaml` file.
 - **source_name**: name of the source system
 - **source_type**: source type (e.g. MySQL, PostgreSQL, etc).
 - **description**: short description of the pipeline
-- **secret_manager_uri**: path to a secret of the database on GCP Secret Manager
+- **secret_manager_uri**: path to a secret of the database on GCP [Secret Manager](https://cloud.google.com/secret-manager)
 - **dataproc_config**: Dataproc configurations, used only for data ingestion pipelines
 - **dag_parameters**: Airflow [dag parameters](https://airflow.apache.org/docs/apache-airflow/stable/_api/airflow/models/dag/index.html#:~:text=aware%20DAGs.-,Parameters,-dag_id%20(str))
 
+For our example pipeline, as we can observe from the previous list, we'll need to provide a secret with information (hostname, username, etc) needed to connect with our source database. This secret will be used by the PySpark script. Follows bellow the required structure of the secret value (replace the "host" key value with your database external IP address, and do the same for each field):
+
+```
+{
+"host": "XXX.XXX.XXX.XXX",
+"port": "3306",
+"user": "username",
+"password": "mypassword"
+}
+```
+
 Finaly, we also have the specific parameters for each type of pipeline:
 
-- **ingestion_parameters**: definition of data ingestion movements, used for data ingestion compositions
-- **extraction_movements**: definition of data extraction movements, used for reverse ETL compositions
-- **transformation_movements**: definition of transformation movements, used for data transformation compositions. Used to schedule [dbt](https://www.getdbt.com/) projects, where the transformation is defined.
+- **ingestion_parameters**: definition of data ingestion movements, used for data ingestion compositions. Example: [mysql_sakila_ingestion_daily](https://github.com/DotzInc/debussy_concert/blob/master/examples/mysql_sakila_ingestion/mysql_sakila_ingestion_daily.py)
+- **extraction_movements**: definition of data extraction movements, used for reverse ETL compositions. Example: [reverse_etl](https://github.com/DotzInc/debussy_concert/blob/master/examples/reverse_etl/composition.yaml)
+- **transformation_movements**: definition of transformation movements, used for data transformation compositions. Used to schedule [dbt](https://www.getdbt.com/) projects, where the transformation is defined. Example: [sakila_transformation](https://github.com/DotzInc/debussy_concert/blob/master/examples/sakila_transformation/composition.yaml)
 
 Bellow, we present a sample composition file for our ingestion example:
 
@@ -148,7 +159,7 @@ ingestion_parameters:
         AND updated <  '{{ "next_execution_date.strftime('%Y-%m-%d 00:00:00')" }}'
 ```
 
-Alternatively, the whole composition could be defined directly though your DAG code - the yaml file is just an interface to simplify the definition, but more technically advanced users may prefer the use of Python. Take a look at our [yamless example](https://github.com/DotzInc/debussy_concert/blob/master/examples/mysql_sakila_ingestion/mysql_sakila_ingestion_yamless.py).
+Alternatively, the whole composition could be defined directly though your DAG code — the yaml file is just an interface to simplify the definition, but more technically advanced users may prefer to use Python. Take a look at our [yamless example](https://github.com/DotzInc/debussy_concert/blob/master/examples/mysql_sakila_ingestion/mysql_sakila_ingestion_yamless.py).
 
 Table schema definition
 =======================
@@ -200,3 +211,5 @@ dags/
 └──  environment.yaml
 └──  mysql_mydb_ingestion/
 ```
+
+As soon as the Airflow scheduler executes again, it will parse your DAG file, and Debussy Concert will automatically generate the DAG, expanding the movements defined on your composition.
