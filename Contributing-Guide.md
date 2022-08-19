@@ -51,7 +51,7 @@ To apply these settings it is necessary to restart the Linux distributions, so w
 
 - Cloud SDK: in case of Windows, install directly from WSL and use the command `gcloud init --console-only` at startup. ([Guide](https://cloud.google.com/sdk/docs/install))
  > With this configuration, it is not necessary to use a service account locally, authentication is done by your GCP user.
-- (Optional) For specific applications: ask to create a GCP service account and JSON access key, and create the `GOOGLE_APPLICATION_CREDENTIALS` environment variable.
+- (Optional) For deployment, you'll probably want a [service account](https://cloud.google.com/iam/docs/creating-managing-service-account-keys) to be used by Debussy: create a GCP service account and export it's JSON access key, then create the `GOOGLE_APPLICATION_CREDENTIALS` environment variable pointing to your key.
 
 ```bash
 # create the environment variable:
