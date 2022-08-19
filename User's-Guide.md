@@ -159,7 +159,7 @@ ingestion_parameters:
         AND updated <  '{{ "next_execution_date.strftime('%Y-%m-%d 00:00:00')" }}'
 ```
 
-Alternatively, the whole composition could be defined directly though your DAG code — the yaml file is just an interface to simplify the definition, but more technically advanced users may prefer to use Python. Take a look at our [yamless example](https://github.com/DotzInc/debussy_concert/blob/master/examples/mysql_sakila_ingestion/mysql_sakila_ingestion_yamless.py).
+Alternatively, the whole composition could be defined directly through your DAG code — the yaml file is just an interface to simplify the definition, but more technically advanced users may prefer to use Python. Take a look at our [yamless example](https://github.com/DotzInc/debussy_concert/blob/master/examples/mysql_sakila_ingestion/mysql_sakila_ingestion_yamless.py).
 
 Table schema definition
 =======================
