@@ -23,9 +23,10 @@ Debussy is an opinionated framework for data architecture and engineering, follo
 
 Furthermore, it's pluggable pipelines architecture, which builds on Airflow's extensive providers library, supports distributed data processing frameworks (e.g. [Apache Spark](https://spark.apache.org/), [Apache Beam](https://beam.apache.org/)), cloud storage solutions (e.g. [S3](https://aws.amazon.com/s3/?nc1=h_ls), [GCS](https://cloud.google.com/storage)), cloud data warehouses (e.g. [BigQuery](https://cloud.google.com/bigquery)), among other integrations (e.g REST APIs, FTP/SFTP, etc).
 
-We currently support only [Google Cloud](https://cloud.google.com/) based deployments, offering two types of pipelines:
+We currently support only [Google Cloud](https://cloud.google.com/) based deployments, offering three types of pipelines:
 - Data Ingestion
 - Reverse ETL
+- Data Transformation
 
 ### History of Debussy
 
