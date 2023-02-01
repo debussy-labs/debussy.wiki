@@ -63,7 +63,7 @@ The Transformation pipeline is done using `dbt` (Data Build Tool), though the us
 - [Debussy Airflow](https://github.com/DotzInc/debussy_airflow): python library for Airflow, with custom hooks, sensors, and operators. It's a dependency for Debussy Concert deployments based on Airflow.
 - Debussy CLI: app responsible to generate yaml config files (environment, composition) and the dag python files. Currently under development.
 
-<img src="https://github.com/DotzInc/debussy_concert/blob/master/docs/images/debussy_architecture.jpg" />
+<img src="https://github.com/DotzInc/debussy_concert/blob/master/docs/images/debussy_architecture.png" />
 
 Debussy works by:
 
