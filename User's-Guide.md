@@ -12,6 +12,18 @@ On Airflow, Debussy Concert implements Movements as [TaskGroups](https://www.ast
 
 **Motif** is the smallest unit of work, consisting of an [operator](https://airflow.apache.org/docs/apache-airflow/stable/concepts/operators.html) or small set of cohesive operators, that (together) executes a single operation (e.g. `CreateDataprocClusterMotif`). In music theory, a [motif](https://en.wikipedia.org/wiki/Motif_(music)) (also motive) is "a short musical phrase, a salient recurring figure, musical fragment or succession of notes that has some special importance in or is characteristic of a composition (...) considered the smallest structural unit possessing identity".
 
+Installation
+===========
+Debussy requires an Apache Airflow instance, either a local (e.g. [Airflow running on Docker](https://airflow.apache.org/docs/apache-airflow/stable/howto/docker-compose/index.html), [Astro CLI](https://github.com/astronomer/astro-cli)), hosted (e.g. VM, [Kubernetes](https://airflow.apache.org/docs/helm-chart/stable/index.html)), or managed (e.g. [Cloud Composer](https://cloud.google.com/composer), [Astro](https://www.astronomer.io/product), etc) environment.
+
+Debussy Concert is available on PyPI and automatically manages all it's dependencies, including Debussy Airflow. Follow the specific steps of your Airflow environment to install addicional packages. To install the latest Debussy Concert version from PyPI, use the command bellow:
+
+```
+pip install debussy-concert
+```
+
+Alternatively, you can manually install the project by installing all the dependencies of Debussy Concert and Debussy Airflow, and uploading both projects to the dags/plugins folder of your Airflow instance — using Astro CLI, you can clone both repositories and mount them, as discussed [here](https://github.com/debussy-labs/debussy_concert/wiki/Contributing-Guide#airflow). Be aware you may need to change the import path of your Compositions (Python dags) according the project's location in your environment.
+
 Environment definition
 ======================
 
