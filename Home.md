@@ -39,8 +39,6 @@ Debussy evolved out of data engineering work that the Dotz Big Data team began i
 
 Debussy 2.0 renames the project to `debussy`, moves to Airflow 3, makes Airflow and every cloud SDK optional, and adds a local orchestrator that runs pipelines without Airflow.
 
-* [“A low code data engineering framework: Debussy”](https://www.youtube.com/watch?v=JrzmXqBDKCg) (talk)
-
 ### Why "Debussy"?
 
 A tribute to [Claude Debussy](https://en.wikipedia.org/wiki/Claude_Debussy), the French composer, seen as the first Impressionist composer and among the most influential composers of the late 19th and early 20th centuries. The framework acts as a composer: it generates (composes) data pipelines, called compositions, from templates.
