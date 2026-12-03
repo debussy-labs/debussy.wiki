@@ -1,120 +1,95 @@
-<img src="https://raw.githubusercontent.com/debussy-labs/debussy/main/docs/images/debussy_logo.png" alt="Debussy logo" width="200" />
+<img src="https://raw.githubusercontent.com/debussy-labs/debussy/main/docs/images/debussy_logo.png" width="200" height="200" alt="Debussy logo" />
 
 ## Debussy
-1. <a href="#what">What Is Debussy?</a>
-2. <a href="#purpose">What Is Debussy For?</a>
-3. <a href="#architecture">How Does Debussy Work?</a>
-4. <a href="#getting-started">Getting Started</a>
-5. <a href="#links">Useful Links</a>
 
-> **Debussy 2.0 is coming.** The package is renamed from `debussy_concert` to `debussy`, requires Python 3.11+ and Airflow 3.4+, and can now run pipelines without Airflow, and even without a cloud. Upgrading from 1.x? Read the [changelog](https://github.com/debussy-labs/debussy/blob/main/CHANGELOG.md) and the [migration guide](https://github.com/debussy-labs/debussy/blob/main/docs/migration.md).
+1. [What is Debussy?](#what-is-debussy)
+2. [What is Debussy for?](#what-is-debussy-for)
+3. [How does Debussy work?](#how-does-debussy-work)
+4. [Where to go next](#where-to-go-next)
 
-<a name="what" />
+> These pages describe **Debussy 2.0**: the `debussy` package on PyPI, for Python 3.11+ and Airflow 3.4+. The frozen 1.x line (`debussy_concert` and `debussy_airflow`, for Airflow 2) stays on the `1.x` branch. To upgrade, see the [migration guide](https://github.com/debussy-labs/debussy/blob/main/docs/migration.md).
 
-## What Is Debussy?
+## What is Debussy?
 
-Debussy is a free, open-source, opinionated data architecture and engineering framework. It helps data analysts and engineers build better data platforms through first-class, low-code, self-service pipelines.
+With the rise of modern data platforms, much time has been spent on tech stacks and new approaches such as the data lakehouse, data mesh and reverse ETL. Even so, data pipelines remain a partially solved problem. Data engineers still struggle to integrate different tools, and they reinvent the wheel each time a new pipeline is needed.
 
-Modern data platforms have no shortage of tools: orchestrators (e.g. [Apache Airflow](https://airflow.apache.org/), [Prefect](https://www.prefect.io/), [Dagster](https://dagster.io/)), distributed processing engines (e.g. [Apache Spark](https://spark.apache.org/), [Apache Beam](https://beam.apache.org/)) and transformation tools (e.g. [dbt](https://www.getdbt.com/)). Yet each new pipeline still tends to become a project of its own, and software engineering practices such as DRY, KISS and YAGNI are rarely applied. These tools share core concepts but use very different syntaxes, which makes migrations daunting, and adopting them does not by itself produce sound data architecture.
+Debussy is a free, open-source, low-code data engineering framework. It is opinionated, easy to use and extensible, and it follows the best practices of object-oriented design and of each underlying tool.
 
-Debussy is a code generation engine for data pipelines. Its musical semantic model decouples pipeline logic from the orchestrator, and it ships pipeline templates with data architecture best practices built in.
+## What is Debussy for?
 
-<a name="purpose" />
+Debussy generates data pipelines from templates. You describe a pipeline in YAML (or in Python), and Debussy builds it for the orchestrator you run, with data architecture best practices built in.
 
-## What Is Debussy For?
+Debussy keeps three things apart, so a pipeline is written once and runs with any combination your installation supports:
 
-Debussy ships three families of pipelines, described in YAML or in Python:
+| Axis | Question it answers | Today | Planned |
+| --- | --- | --- | --- |
+| **Orchestrator** | Who schedules and runs the tasks? | Apache Airflow 3.4+, and a local orchestrator behind the `debussy` command | Prefect, Dagster, Kestra |
+| **Engine** | Who processes the data inside a task? | pandas (the default for RDBMS ingestion), Spark on Dataproc, dbt | polars, Apache Beam |
+| **Provider** | Where are the data and the credentials? | Google Cloud (Cloud Storage, BigQuery, Dataproc, Secret Manager), and "no cloud" (a local folder and a DuckDB file) | AWS, Azure |
 
-- **Data Ingestion:** BigQuery and relational databases (MySQL, PostgreSQL, SQL Server, SQLite, or any JDBC source through Spark) to the data lakehouse.
-- **Data Transformation:** dbt projects.
-- **Reverse ETL:** from the lakehouse back to databases (MySQL) and files (Cloud Storage, SFTP).
+Debussy ships three types of pipelines:
 
-A pipeline is written once and can run in more than one place:
-
-- **On Apache Airflow 3.4+**, as generated DAGs (we recommend [Cloud Composer 3](https://cloud.google.com/composer) for GCP).
-- **Locally, without Airflow**, with the `debussy` command, which validates, plans and runs a pipeline in-process. It supports partial reprocessing (`--only`, `--from`) and resuming a failed run (`--resume`).
-- **With no cloud at all**: a local folder stands in for Cloud Storage and a [DuckDB](https://duckdb.org/) file stands in for BigQuery. Handy for development, tests and CI.
-
-Relational sources can be extracted with Spark on Dataproc, or with pandas inside the task itself, which needs no cluster.
+- **Data ingestion**: from BigQuery or a relational database to the data lakehouse. MySQL, PostgreSQL and SQL Server run on pandas or Spark (Dataproc); SQLite and any other SQLAlchemy database run on pandas.
+- **Data transformation**: dbt projects.
+- **Reverse ETL**: from the lakehouse back to a database (MySQL) or to files (Cloud Storage, SFTP).
 
 ### History of Debussy
 
-Debussy evolved out of data engineering work that Dotz's Big Data team began in 2019, and matured with an extensive refactoring in 2021. It is now maintained by the community at [debussy-labs](https://github.com/debussy-labs). Debussy 2.0 is another major refactoring: an orchestrator-neutral core, Airflow 3 support, a local workflow engine in pure Python, and cloud integrations split into optional extras.
+Debussy evolved out of data engineering work that the Dotz Big Data team began in 2019. In 2021 it matured with new features and an extensive refactoring, and it became the way every data team at Dotz built pipelines, with a dramatic improvement in delivery time and cost.
 
-The following links give more context on the challenges Debussy addresses:
+Debussy 2.0 renames the project to `debussy`, moves to Airflow 3, makes Airflow and every cloud SDK optional, and adds a local orchestrator that runs pipelines without Airflow.
 
-* [&ldquo;A low code data engineering framework: Debussy&rdquo;](https://www.youtube.com/watch?v=JrzmXqBDKCg)
+* [“A low code data engineering framework: Debussy”](https://www.youtube.com/watch?v=JrzmXqBDKCg) (talk)
 
-### Why Debussy?
+### Why "Debussy"?
 
-A tribute to [Claude Debussy](https://en.wikipedia.org/wiki/Claude_Debussy), the French composer seen as the first Impressionist composer and among the most influential of the late 19th and early 20th centuries. The framework acts as a composer, generating (composing) data pipelines (compositions) from templates, hence its name.
+A tribute to [Claude Debussy](https://en.wikipedia.org/wiki/Claude_Debussy), the French composer, seen as the first Impressionist composer and among the most influential composers of the late 19th and early 20th centuries. The framework acts as a composer: it generates (composes) data pipelines, called compositions, from templates.
 
-<a name="architecture" />
+## How does Debussy work?
 
-## How Does Debussy Work?
+### Philosophy
+
+Debussy persists¹ the data after each step, so it favours ELT (extract, load, transform) over ETL.
+
+- **Data ingestion** extracts the source data and writes it, unchanged, to the **raw vault** layer as Parquet each time it is loaded (duplicating data when needed). Only the adjustments the Parquet format requires are made. The files are then loaded into the **raw** layer, without the duplicated processing (the data may still have duplicates). Every row gets metadata columns: the load window, the logical date, the ingestion time and an MD5 `_hash_key` of the row.
+- **Reverse ETL** extracts data from the lakehouse into the reverse ETL dataset, where it is persisted after the transformations. It is then written to storage in the format closest to what the destination receives: the CSV file sent to an SFTP server, the JSON body of a REST call, or the SQL that inserts the records into another database.
+- **Data transformation** runs dbt projects (`dbt-bigquery`).
+
+¹ Persisted data can be discarded later. For example, after 6 months it can move to cheaper storage, and after 2 years it can be removed from a layer.
 
 ### Semantic model
 
-Debussy borrows its vocabulary from music, so that pipeline structure is easy to reason about:
+Debussy borrows its vocabulary from music, so the structure of a pipeline is easy to reason about:
 
-| Concept | Musical metaphor | What it means in Debussy |
+| Concept | In music | In Debussy |
 | --- | --- | --- |
-| **Composition** | A complete piece | A pipeline configuration: DAG parameters plus the movements to play. It builds one or more DAGs. |
-| **Movement** | A self-contained section of a piece | One extraction or transformation unit (for example, one source table), rendered as a task group. |
-| **Phrase** | A melodic line within a movement | A sequence of related steps, chained in execution order. |
-| **Motif** | A short, recurring musical idea | The smallest reusable building block, such as a BigQuery load or a dbt run. |
+| **Composition** | A complete piece | A whole pipeline (a DAG in Airflow) |
+| **Movement** | A self-contained section of a piece | A major part of a pipeline, such as the ingestion of one table (a task group in Airflow) |
+| **Phrase** | A unit with a complete sense of its own | A logical step of a movement, such as source to raw vault (a task group in Airflow) |
+| **Motif** | A short recurring idea | The smallest unit: one task, or a few cohesive tasks, doing one operation, such as a BigQuery load |
 
-Motifs describe their work as orchestrator-neutral tasks (`TaskSpec`): a Python callable, or a named action such as `bigquery.insert_job`. Each orchestrator implements the named actions once: Airflow as operators, the local orchestrator as Python callables. That is what lets the same pipeline run on Airflow or locally.
+Motifs describe their work as orchestrator-neutral tasks: a Python callable, or a named action such as `bigquery.insert_job`. Each orchestrator decides how to run them. The Airflow orchestrator turns them into operators; the local orchestrator runs them in-process.
 
-### Orchestrators, engines and providers
+### Architecture
 
-Debussy keeps three things apart:
+Debussy 2.0 is a single package, [`debussy`](https://github.com/debussy-labs/debussy). The former `debussy_airflow` library is no longer needed: its operators and hooks now live in `debussy.orchestrator.airflow`.
 
-- **Orchestrator:** where the pipeline is scheduled and run. `airflow` (generated DAGs) and `local` (in-process runs with the `debussy` command).
-- **Engine:** what processes the data inside a task. `pandas` (the default, in the base install) and Spark on Dataproc.
-- **Provider:** where the data and the credentials live. `gcp` (BigQuery, Cloud Storage, Dataproc, Secret Manager) and `nocloud` (a local folder and a DuckDB file).
-
-The base package (`pip install debussy`) contains the orchestrator-neutral core, the local orchestrator and the `debussy` command. Airflow, each cloud, dbt and the database drivers are extras, so you install only what your platform needs.
-
-### Data architecture principles
-
-The framework's philosophy is to persist¹ the data after each step, so it prioritizes ELT (Extract, Load, Transform) over ETL.
-
-- **Data ingestion** pipelines extract the source data and persist it, untransformed, in the Raw Vault layer as Parquet on every load (duplicating the data when necessary). The files are then loaded into the raw layer of the lakehouse, removing duplicate processing (the data itself may still have duplicates).
-- **Reverse ETL** pipelines extract the data from the lakehouse into a Reverse ETL dataset, where it is persisted after the actual transformations. The data is then saved in storage in the format closest to what is sent to the destination: the CSV file sent to an SFTP server, the JSON body of a REST call, or the SQL that inserts the records into another database.
-- **Transformation** pipelines run dbt (currently `dbt-bigquery`).
-
-¹ Persisted data can be discarded after some time: for example, after 6 months it can move to cheaper storage, and after 2 years it can be removed from a given layer.
-
-<a name="getting-started" />
-
-## Getting Started
-
-Install Debussy with the extras your pipelines need. A typical Airflow on GCP installation is:
-
-```bash
-pip install "debussy[airflow-gcp,dbt]"
+```
+debussy/
+├── cli.py          # the debussy command: validate, plan and run
+├── core/           # semantic model, orchestrator-neutral task contract, pipeline loading
+├── engine/         # processing engines that run inside a task (pandas)
+├── orchestrator/   # airflow (DAGs, extra: airflow) and local (in-process runs)
+├── pipeline/       # the shipped pipelines: data_ingestion, data_transformation, reverse_etl
+└── provider/       # gcp (extra: gcp), nocloud (extra: nocloud), secrets and storage
 ```
 
-To try it with no cloud and no Airflow:
+The core imports no orchestrator, engine or cloud SDK. Each orchestrator, cloud and database driver is an [extra](User's-Guide#installation), so you install only what your platform uses. The [README](https://github.com/debussy-labs/debussy#project-structure) explains what lives where in more detail.
 
-```bash
-pip install "debussy[nocloud]"
-debussy validate pipelines/sales.yaml
-debussy plan pipelines/sales.yaml
-debussy run pipelines/sales.yaml --logical-date 2026-11-26 --storage-root ./lake --warehouse ./warehouse.duckdb
-```
+## Where to go next
 
-The [`sqlite_sakila_ingestion`](https://github.com/debussy-labs/debussy/tree/main/examples/data_ingestion/sqlite_sakila_ingestion) example ingests a SQLite database this way, and CI runs it on every change.
-
-See the [README](https://github.com/debussy-labs/debussy#readme) for the full list of extras and the `load_dags` loader for Airflow, and the [examples](https://github.com/debussy-labs/debussy/tree/main/examples) for one pipeline of each type.
-
-<a name="links" />
-
-## Useful Links
-
-- [User's Guide](https://github.com/debussy-labs/debussy/wiki/User's-Guide)
-- [Contributing Guide](https://github.com/debussy-labs/debussy/wiki/Contributing-Guide)
-- [Code of Conduct](https://github.com/debussy-labs/debussy/wiki/Code-of-Conduct)
-- [Changelog](https://github.com/debussy-labs/debussy/blob/main/CHANGELOG.md) and [migration guide](https://github.com/debussy-labs/debussy/blob/main/docs/migration.md)
-- [GitHub Issues](https://github.com/debussy-labs/debussy/issues) and [Discord](https://discord.gg/FpNX79pY)
+- [User's Guide](User's-Guide): install Debussy, define an environment and a pipeline, run it on Airflow or locally.
+- [Contributing Guide](Contributing-Guide): set up a development environment, run the tests and open a pull request.
+- [Examples](https://github.com/debussy-labs/debussy/tree/main/examples): every pipeline type, ready to adapt.
+- [Changelog](https://github.com/debussy-labs/debussy/blob/main/CHANGELOG.md) and [migration guide](https://github.com/debussy-labs/debussy/blob/main/docs/migration.md), for upgrades from 1.x.
+- [Code of Conduct](Code-of-Conduct).

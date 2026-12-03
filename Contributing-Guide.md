@@ -1,226 +1,138 @@
 # How to Contribute
 
-We'd love to accept your patches and contributions to this project. There are
-just a few small guidelines you need to follow.
+We'd love to accept your patches and contributions to this project. There are just a few small guidelines you need to follow.
 
-## Code Reviews
+1. [Code reviews](#code-reviews)
+2. [Development environment](#development-environment)
+3. [Tests and lint](#tests-and-lint)
+4. [Where to add things](#where-to-add-things)
+5. [Running pipelines locally](#running-pipelines-locally)
+6. [Running the examples on Airflow](#running-the-examples-on-airflow)
+7. [Pull requests](#pull-requests)
+8. [Releases](#releases)
 
-All submissions, including submissions by project members, require review. We
-use GitHub pull requests for this purpose. Consult
-[GitHub Help](https://help.github.com/articles/about-pull-requests/) for more
-information on using pull requests.
+## Code reviews
 
-Before opening a pull request to suggest a feature change, please open a [Github Issue](https://github.com/DotzInc/debussy_concert/issues) to discuss the use-case and feature proposal with the project maintainers. After this aligment, you can fork the project, improve it and open a pull request!
+All submissions, including those by project members, require review. We use GitHub pull requests for this purpose; see [GitHub Help](https://docs.github.com/en/pull-requests) for more on pull requests.
 
-## Development
+Before opening a pull request for a feature change, please open a [GitHub issue](https://github.com/debussy-labs/debussy/issues) to discuss the use case and the proposal with the maintainers. After that, fork the project, improve it and open a pull request. You can also find us on [Discord](https://discord.gg/FpNX79pY).
 
-Debussy is currently beign developed on native `Ubuntu`/`Debian` linux distributions or through [Windows Subsystem for Linux (WSL)](https://docs.microsoft.com/en-us/windows/wsl/install). It may not work properly on other OS such as `MacOS`, `Windows`/`cygwin`, or `CentOS`/`Fedora`/`FreeBSD`, etc.
+## Development environment
 
-### IDE
-[Visual Studio Code]((https://code.visualstudio.com/download)) (VS Code) or another IDE that supports Python (e.g. Pycharm).
-  > If you're on Windows, use VS Code with [Remote development in WSL](https://code.visualstudio.com/docs/remote/wsl-tutorial)).
+Debussy is developed on Linux and macOS. On Windows, use [WSL 2](https://learn.microsoft.com/en-us/windows/wsl/install) with Ubuntu and [VS Code Remote - WSL](https://code.visualstudio.com/docs/remote/wsl-tutorial), or another IDE that supports Python.
 
- > <span style="color:red">**WARNING:**</span> The option "Git: Rebase When Sync" must be active in File > Preferences > Settings.
+You need:
 
-### WSL (Windows)
+- Python 3.11 or later (CI tests 3.11 and 3.13).
+- [uv](https://docs.astral.sh/uv/) to create environments and install packages. `pip` works too, only slower.
+- Git.
+- Optional: the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install), to run GCP pipelines against a real project (`gcloud auth application-default login`).
 
-
-If you are on Windows, install WSL 2 and Ubuntu, according to [Microsoft's tutorial](https://docs.microsoft.com/en-us/windows/wsl/install). We can say that WSL 2 has almost full access to your machine's resources. It has access by default:
-
-- All hard drive.
-- Making full use of processing resources.
-- Using 80% of available RAM.
-- Using 25% of available memory for SWAP.
-
-This might not be interesting, as WSL 2 can use almost every resource on your machine, but we can set limits.
-
-Create a file called `.wslconfig` in the root of your user folder (e.g. `C:\Users\<your_user>`) and configure these settings:
-
-```
-[wsl2]
-memory=8GB
-processors=4
-swap=2GB
-```
-
-These are example limits and the most basic settings to be used, configure them to your availabilities. For more details see [wsl-2-settings](https://docs.microsoft.com/en-us/windows/wsl/wsl-config#wsl-2-settings).
-
-To apply these settings it is necessary to restart the Linux distributions, so we suggest running the command in PowerShell: `wsl --shutdown` (This command will shut down all active WSL 2 instances and just open the terminal again to use it with the new settings).
-
-### Google Cloud SDK
-
-- Cloud SDK: in case of Windows, install directly from WSL and use the command `gcloud init --console-only` at startup. ([Guide](https://cloud.google.com/sdk/docs/install))
- > With this configuration, it is not necessary to use a service account locally, authentication is done by your GCP user.
-- (Optional) For deployment, you'll probably want a [service account](https://cloud.google.com/iam/docs/creating-managing-service-account-keys) to be used by Debussy: create a GCP service account and export it's JSON access key, then create the `GOOGLE_APPLICATION_CREDENTIALS` environment variable pointing to your key.
+Clone the repository and create an environment. Pick the setup that matches what you work on:
 
 ```bash
-# create the environment variable:
-export GOOGLE_APPLICATION_CREDENTIALS=path/to/credentials.json
+git clone https://github.com/debussy-labs/debussy.git
+cd debussy
+uv venv --python 3.13 .venv
+source .venv/bin/activate
 
-# displays the credential path:
-echo $GOOGLE_APPLICATION_CREDENTIALS
+# The core, the local orchestrator and the CLI, with Google Cloud and DuckDB (no Airflow):
+uv pip install -e ".[gcp,nocloud]" pytest
 
-# displays the contents of the credential:
-cat $GOOGLE_APPLICATION_CREDENTIALS
+# Everything CI tests, Airflow included (pinned versions):
+uv pip install -r ci/requirements-ci-3.13.txt
+uv pip install --no-deps -e .
 ```
 
-Include it in the `.bashrc` file and reload it with `source`, so that the environment variable created is available in new sessions.
+The pinned requirements come from `ci/requirements-ci.in`; `ci/compile.sh` regenerates them. `mysqlclient` needs the MySQL client headers to build; on Debian or Ubuntu, `sudo apt install default-libmysqlclient-dev pkg-config`.
 
-### Python
-
-- Python: comes by default on Linux, the same goes for Ubuntu distros on WSL. We currently use Python 3.8.x or 3.9.x. ([Download](https://www.python.org/downloads/))
-  > To check the version of Python installed, run the command `python3 --version` in the terminal.
-
-- Create virtual Python environment. To do this, in the chosen directory, run the following commands:
+## Tests and lint
 
 ```bash
-# Create the virtual environment:
-python -m venv .debussy-env
-
-# Activate the virtual environment:
-source .debussy-env/bin/activate
+pytest                                  # the whole suite
+pytest tests/engine_pandas -q           # one folder
+uvx ruff check . && uvx ruff format --check .
 ```
 
-- Alternatively, use [virtualenvwrapper](https://virtualenvwrapper.readthedocs.io/en/latest/) to manage your virtual environments:
+- **Characterization tests** (`tests/characterization`) build every example DAG and compare it with a committed snapshot. A change to a generated DAG must be intended: regenerate the snapshots with `DEBUSSY_UPDATE_SNAPSHOTS=1 pytest tests/characterization`, review the diff and explain it in the pull request.
+- **The core imports no orchestrator or cloud SDK.** A test blocks `airflow` and `google` while importing `debussy.core`, and the CI job "Core without Airflow" runs the suite without Airflow. Tests that need Airflow are skipped there.
+- **The no-cloud slice.** The CI job "No cloud" installs only the `nocloud` extra and runs the SQLite example end to end.
+- **Lint and format** use [ruff](https://docs.astral.sh/ruff/), configured in `pyproject.toml`. Install [pre-commit](https://pre-commit.com/) (`uv tool install pre-commit`) and run `pre-commit install` to run them on every commit; the ruff version in `.pre-commit-config.yaml` matches CI.
+
+## Where to add things
+
+Debussy keeps three things apart: the **orchestrator** that schedules and runs the tasks, the **engine** that processes the data inside a task, and the **provider** where the data and the credentials are.
+
+```
+debussy/
+├── cli.py          # the debussy command
+├── core/           # semantic model and orchestrator-neutral task contract; no orchestrator or cloud SDK
+├── engine/         # processing engines (pandas)
+├── orchestrator/   # airflow (operators, hooks, load_dags) and local (in-process runs)
+├── pipeline/       # data_ingestion, data_transformation, reverse_etl
+└── provider/       # gcp, nocloud, secrets, storage
+```
+
+- **A pipeline type or a motif** goes in `pipeline/`. Motifs describe their work as `TaskSpec` objects (`debussy.core.tasks`): a Python callable, or a named action such as `bigquery.insert_job`.
+- **A named action** is implemented once per orchestrator: as an Airflow operator in `orchestrator/airflow/operator_actions.py`, and as a callable registered in `orchestrator/local/actions.py`, usually from a provider.
+- **A cloud** goes in `provider/<cloud>/` with its extra (for example `aws`, plus `airflow-aws` for the Airflow provider). An **engine** goes in `engine/<engine>/`, and registers its motif builder in the composition that uses it.
+- Imports of optional dependencies happen inside the functions that need them, so the base install still imports.
+
+## Running pipelines locally
+
+The editable install puts the `debussy` command on your path, so you can try a change without Airflow. The [User's Guide](User's-Guide#the-debussy-command) documents every command and option; for development, these are the most useful:
 
 ```bash
-# (Optional) Check the pip package manager version, and install if necessary:
-pip3 --version
-sudo apt install python3-pip
+# A quick end-to-end loop, with no cloud (needs the nocloud extra): SQLite, Parquet files, DuckDB.
+mkdir -p .debussy
+python -c "import sqlite3; sqlite3.connect('.debussy/sakila.db').executescript(open('examples/data_ingestion/sqlite_sakila_ingestion/sakila.sql').read())"
+export SQLITE_SAKILA_CONNECTION='{"path": ".debussy/sakila.db"}'
+debussy run examples/data_ingestion/sqlite_sakila_ingestion/composition.yaml --root . \
+  --logical-date 2006-02-15 --data-interval-end 2006-02-16 \
+  --storage-root .debussy/lake --warehouse .debussy/warehouse.duckdb
 
-# Install virtualenv and virtualenvwrapper:
-sudo pip install virtualenv virtualenvwrapper
-
-# virtualenvwrapper configuration:
-export WORKON_HOME=~/workspace/.virtualenvs
-mkdir -p $WORKON_HOME
-source /usr/local/bin/virtualenvwrapper.sh
-
-# Creating the virtual environment:
-mkvirtualenv debussy-env
-
-# (Optional) If the virtual environment is not selected automatically:
-workon debussy-env
-
-# Add in startup (vim ~/.bashrc) the following commands:
-VIRTUALENVWRAPPER_PYTHON=$(which python3)
-export WORKON_HOME=~/workspace/.virtualenvs
-source /usr/local/bin/virtualenvwrapper.sh
-
-# Reload the .bashrc file:
-source ~/.bashrc
+# Check what a change does to a pipeline, without running it (this Dataproc example needs the gcp extra):
+debussy validate examples/data_ingestion/mysql_sakila_ingestion/composition_daily.yaml --root .
+debussy plan examples/data_ingestion/mysql_sakila_ingestion/composition_daily.yaml --root .
 ```
 
-- To install Debussy, open a command or terminal window and: 
-1. Clone the Debussy Concert repo
-2. cd into the root directory, where `setup.py` is located
-3. Enter: ```python setup.py install```
+- `validate` tells you whether a new motif or action can run on the local orchestrator. A named action without a local implementation shows up here; register it in `orchestrator/local/actions.py` (see [Where to add things](#where-to-add-things)).
+- `plan` prints the task ids, the actions and the dependencies, the same as in the Airflow DAG. Compare it before and after a change; the characterization snapshots check the Airflow side.
+- `run` writes a JSON summary under `.debussy/runs/`, with each task's params, result and error, which helps when a task fails. `--only TASK` reruns one task.
+- `.debussy/` is local scratch space; keep it out of commits.
 
-### Docker
+## Running the examples on Airflow
 
-If you're on Windows, we recommend using Docker Engine directly through your Ubuntu distro (Native Docker).
+The quickest way to see the example DAGs in Airflow 3 is `airflow standalone` in your development environment (the CI setup above includes Airflow):
 
-Install the pre-requisites:
 ```bash
-sudo apt update && sudo apt upgrade
-sudo apt remove docker docker-engine docker.io containerd runc
-sudo apt-get install \
-    apt-transport-https \
-    ca-certificates \
-    curl \
-    gnupg \
-    lsb-release
+export AIRFLOW_HOME=$PWD/.airflow
+mkdir -p "$AIRFLOW_HOME/dags"
+ln -s "$PWD/examples" "$AIRFLOW_HOME/dags/examples"
+export DEBUSSY__DAGS_FOLDER="$AIRFLOW_HOME/dags"
+export AIRFLOW__CORE__LOAD_EXAMPLES=False
+# Placeholder connections, so every example DAG parses:
+export AIRFLOW_CONN_GOOGLE_CLOUD_DEBUSSY='google-cloud-platform://'
+export AIRFLOW_CONN_MYSQL_DEV='mysql://user:password@localhost:3306/db'
+
+airflow dags reserialize
+airflow dags test <dag_id> <date>                     # one run, in the terminal; the date must be inside the DAG's start/end window
+airflow standalone                                      # the web UI at http://localhost:8080
 ```
 
-Add the Docker repository to the Ubuntu sources list:
-```
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
-echo \
-  "deb [arch=amd64 signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/ubuntu \
-  $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-```
+`examples/dags.py` is the loader: it builds one DAG per example YAML. Tasks that call Google Cloud need real credentials. [Astro CLI](https://github.com/astronomer/astro-cli) or the official [Docker Compose](https://airflow.apache.org/docs/apache-airflow/stable/howto/docker-compose/index.html) work too: install `debussy` with its extras in the image and mount `examples/` under the DAGs folder.
 
-Install Docker Engine:
-```
-sudo apt-get update
-sudo apt-get install docker-ce docker-ce-cli containerd.io
-```
+## Pull requests
 
-Give permission to run Docker with your current user:
-```
-sudo usermod -aG docker $USER
-```
+- Keep each pull request to one focused change, with tests.
+- Code, comments, commit messages and documentation are in English.
+- Add an entry to `CHANGELOG.md` under "Unreleased" ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format). A breaking change goes in "Breaking changes", with its migration step, and in `docs/migration.md` when users must act.
+- CI must pass: lint, the test suite on Python 3.11 and 3.13 with Airflow 3.4, "Core without Airflow" and "No cloud". The required status check is "Lint and test".
 
-Install Docker Compose:
-```
-sudo curl -L "https://github.com/docker/compose/releases/download/1.29.1/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
-sudo chmod +x /usr/local/bin/docker-compose
-sudo ln -s /usr/local/bin/docker-compose /usr/bin/docker-compose
-```
+## Releases
 
-Start the Docker service:
+Maintainers publish pre-releases at the end of a phase or a block of changes worth testing from outside, not for every pull request. To cut a release:
 
-```sudo service docker start```
-
-The above command will have to be run every time Ubuntu is restarted. If the Docker service is not running, it will show this error message:
-
-`Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?`
-
-The above error is usually related to permissions, to fix it, run the following command:
-
-```sudo chmod 666 /var/run/docker.sock```
-
-(Optional) In Windows 11 it is possible to specify a default command to be executed whenever WSL is started, this allows us to put the docker service to start automatically. See [WSL boot settings](https://docs.microsoft.com/en-us/windows/wsl/wsl-config#boot-settings).
-
-### Airflow
-
-For development or trying out Debussy, we recommend using [Astro](https://github.com/astronomer/astro-cli). Follow their [official guide](https://github.com/astronomer/astro-cli#install-astro) to install astro-cli.
-
-With the CLI installed, follow the [getting started](https://github.com/astronomer/astro-cli#getting-started) to create a project. Once you have a Astro project configured, you'll need to configure some files.
-
-First, you'll need to mount the path to the Debussy Concert repository through the `docker-compose.override.yml` file, according Astro's [docs](https://docs.astronomer.io/software/customize-image#:~:text=Docker%20Compose%20override%E2%80%8B,to%20your%20Astro%20project%20directory.). The file will look like this:
-
-```yaml
-version: "2"
-services:
-  scheduler:
-    volumes:
-      - /home/user/workspace/debussy_concert/debussy_concert:/usr/local/lib/python3.9/site-packages/debussy_concert
-      - /home/user/workspace/debussy_concert/examples:/usr/local/airflow/dags/examples
-      - /home/user/workspace/secrets/debussy-develop.json:/auth/debussy-develop.json
-      - /home/user/workspace/environment/environment.yaml:/usr/local/airflow/dags/environment.yaml
-    environment:
-      - GOOGLE_APPLICATION_CREDENTIALS=/auth/debussy.json
-      - GCP_PROJECT=gcp-project-id
-      - DEBUSSY_CONCERT__DAGS_FOLDER=/usr/local/airflow/dags
-```
-
-Then, you need to update the `packages.txt` file:
-
-```
-gcc
-g++
-unixodbc-dev
-```
-Finaly, you need to update the `requirements.txt` file with the dependencies:
-
-```
-mysql-connector-python==8.0.24
-pymssql==2.1.5
-#pyodbc==4.0.32
-google-cloud-datacatalog==3.0.0
-google-cloud-datastore==1.11.0
-google-cloud-bigquery==2.13.1
-google-cloud-pubsub==2.6.1
-google-cloud-secret-manager==2.4.0
-google-cloud-storage==1.38.0
-Inject==4.3.1
-yaml-env-var-parser
-```
-
-### Dependencies
-
-* make: https://www.gnu.org/software/make/manual/make.html
-* Python 3.8.x or 3.9.x: https://wiki.python.org/moin/BeginnersGuide/Download
-* gcloud SDK (for interacting with GCP): https://cloud.google.com/sdk/docs/install
-* Apache Airflow: https://airflow.apache.org/
+1. A pull request sets `__version__` in `debussy/__init__.py` and adds the CHANGELOG entry.
+2. After it is merged, push a tag `v<version>` on that commit, for example `v2.0.0rc1`.
+3. The `release.yml` workflow builds the package, checks that the tag matches the version, publishes to PyPI with Trusted Publishing, and creates a GitHub Release. Tags that are not a plain `vX.Y.Z` are marked as pre-releases.
