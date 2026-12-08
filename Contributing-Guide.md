@@ -61,21 +61,11 @@ uvx ruff check . && uvx ruff format --check .
 
 ## Where to add things
 
-Debussy keeps three things apart: the **orchestrator** that schedules and runs the tasks, the **engine** that processes the data inside a task, and the **provider** where the data and the credentials are.
+Debussy keeps three things apart: the **orchestrator** that schedules and runs the tasks, the **engine** that processes the data inside a task, and the **provider** where the data and the credentials are. The [Architecture section of Home](Home#architecture) has the detailed tree and [where to add](Home#where-to-add-things) a pipeline, an action, a cloud, an engine or a warehouse. In short:
 
-```
-debussy/
-├── cli.py          # the debussy command
-├── core/           # semantic model and orchestrator-neutral task contract; no orchestrator or cloud SDK
-├── engine/         # processing engines (pandas)
-├── orchestrator/   # airflow (operators, hooks, load_dags) and local (in-process runs)
-├── pipeline/       # data_ingestion, data_transformation, reverse_etl
-└── provider/       # gcp, nocloud, secrets, storage
-```
-
-- **A pipeline type or a motif** goes in `pipeline/`. Motifs describe their work as `TaskSpec` objects (`debussy.core.tasks`): a Python callable, or a named action such as `bigquery.insert_job`.
-- **A named action** is implemented once per orchestrator: as an Airflow operator in `orchestrator/airflow/operator_actions.py`, and as a callable registered in `orchestrator/local/actions.py`, usually from a provider.
-- **A cloud** goes in `provider/<cloud>/` with its extra (for example `aws`, plus `airflow-aws` for the Airflow provider). An **engine** goes in `engine/<engine>/`, and registers its motif builder in the composition that uses it.
+- **A pipeline type or a motif** goes in `pipeline/`. Motifs describe their work as `TaskSpec` objects (`debussy.core.tasks`): a Python callable, or a named action such as `warehouse.load`.
+- **A cloud** goes in `provider/<cloud>/` with its extra, declares what it offers in its `__init__` (`WAREHOUSES`, `BUCKETS`, `LOCAL_ACTIONS`, `AIRFLOW`), and is listed in `debussy.provider.PROVIDER_PACKAGES`. Orchestrators and pipelines never import a provider package; a test checks it.
+- **A warehouse** implements the five `warehouse.*` actions of `debussy.core.warehouse`; `debussy.provider.warehouses` explains the steps.
 - Imports of optional dependencies happen inside the functions that need them, so the base install still imports.
 
 ## Running pipelines locally
@@ -96,7 +86,7 @@ debussy validate examples/data_ingestion/mysql_sakila_ingestion/composition_dail
 debussy plan examples/data_ingestion/mysql_sakila_ingestion/composition_daily.yaml --root .
 ```
 
-- `validate` tells you whether a new motif or action can run on the local orchestrator. A named action without a local implementation shows up here; register it in `orchestrator/local/actions.py` (see [Where to add things](#where-to-add-things)).
+- `validate` tells you whether a new motif or action can run on the local orchestrator. A named action without a local implementation shows up here; declare it in its provider's `LOCAL_ACTIONS`, or register a cloud-neutral one in `orchestrator/local/actions.py` (see [Where to add things](Home#where-to-add-things)).
 - `plan` prints the task ids, the actions and the dependencies, the same as in the Airflow DAG. Compare it before and after a change; the characterization snapshots check the Airflow side.
 - `run` writes a JSON summary under `.debussy/runs/`, with each task's params, result and error, which helps when a task fails. `--only TASK` reruns one task.
 - `.debussy/` is local scratch space; keep it out of commits.
