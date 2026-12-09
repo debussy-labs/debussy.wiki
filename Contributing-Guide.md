@@ -63,10 +63,35 @@ uvx ruff check . && uvx ruff format --check .
 
 Debussy keeps three things apart: the **orchestrator** that schedules and runs the tasks, the **engine** that processes the data inside a task, and the **provider** where the data and the credentials are. The [Architecture section of Home](Home#architecture) has the detailed tree and [where to add](Home#where-to-add-things) a pipeline, an action, a cloud, an engine or a warehouse. In short:
 
-- **A pipeline type or a motif** goes in `pipeline/`. Motifs describe their work as `TaskSpec` objects (`debussy.core.tasks`): a Python callable, or a named action such as `warehouse.load`.
+- **A pipeline type or a motif** goes in `pipeline/`. Motifs describe their work as `TaskSpec` objects (`debussy.core.contracts.tasks`): a Python callable, or a named action such as `warehouse.load`, whose name and params are in its contract module (`debussy.core.contracts.actions`). A new pipeline type is registered in `COMPOSITION_TYPES` (`debussy/pipeline/__init__.py`).
 - **A cloud** goes in `provider/<cloud>/` with its extra, declares what it offers in its `__init__` (`WAREHOUSES`, `BUCKETS`, `LOCAL_ACTIONS`, `AIRFLOW`), and is listed in `debussy.provider.PROVIDER_PACKAGES`. Orchestrators and pipelines never import a provider package; a test checks it.
-- **A warehouse** implements the five `warehouse.*` actions of `debussy.core.warehouse`; `debussy.provider.warehouses` explains the steps.
+- **An engine** goes in `engine/<engine>/`. One that runs outside the task, on a runner, declares its `engines.<name>` section and its `debussy init` questions (`ENVIRONMENT`, `INIT`) and is listed in `debussy.engine.ENGINE_PACKAGES`.
+- **A warehouse** implements the five `warehouse.*` actions of `debussy.core.contracts.actions.warehouse`; `debussy.provider.warehouses` explains the steps.
 - Imports of optional dependencies happen inside the functions that need them, so the base install still imports.
+
+## Code layout rules
+
+These keep the package easy to navigate as it grows. Tests enforce the ones marked (test): `tests/test_code_layout.py` for size, depth and names, `tests/test_provider_registry.py` for what the core names.
+
+**Size and depth.** A folder holds 5 to 15 items, the package is 2 to 4 levels deep, and a module has 200 to 500 lines, 600 at most (test: more than 15 items, more than 4 levels or more than 600 lines fails). The domain beats the size: a small module that is one concept stays on its own, and a split follows the concepts, not the line count.
+
+**Where code goes.**
+
+- `core/model/` is the semantic model, one module per concept (composition, movement, phrase, motif), and nothing specific to a pipeline type.
+- `core/contracts/` is what orchestrators and providers implement: the task contract, one module per family of named actions (`actions/warehouse.py`, `actions/spark.py`...), the table definition and the workflow service.
+- `core/config/` reads the environment and the pipeline YAML; `core/lifecycle.py` has the start and end every pipeline shares.
+- `pipeline/` has one package per pipeline type at its root; a pipeline type uses a folder for a layer (`motif/`, `phrase/`) only when it has more than one module.
+- `orchestrator/local/` stays minimal: no scheduler.
+
+**Names do not repeat their package** (test). No module or package repeats a name already in its import path: `debussy.core.config.environment` holds `ConfigEnvironment` in its `__init__.py` instead of an `environment/environment.py`, and the reverse ETL's movement is `pipeline/reverse_etl/movement.py`, not `pipeline/reverse_etl/movement/reverse_etl.py`. Name a module for what it holds inside its package.
+
+**The core names nothing it does not own** (test). No provider, cloud, warehouse, engine or pipeline type appears in the core's code: providers and engines declare what they add (`WAREHOUSES`, `STORAGE_SCHEMES`, `INIT`, `SPARK_RUNNERS`, `ENVIRONMENT`...), and the core reads the declarations. Orchestrators and pipelines import no provider package (test).
+
+**Protocols live with who defines them.** A phrase or motif protocol goes in the package of the consumer that accepts several implementations of it (`debussy.pipeline.<type>.protocols`). When it gets consumers in more than one pipeline type, it moves up to `debussy.core.model` as a generic role.
+
+**Engines.** An engine that runs outside the task (Spark) has an `engines.<name>` section in the environment, declared by its package. An engine that runs in the task's process (pandas) has none: process-wide settings would leak into every other task, and tuning such as a chunk size belongs to the pipeline.
+
+**Named actions.** A motif emits a named action with plain params; each orchestrator implements it with what it has (a provider operator on Airflow where one exists, a Python function locally). A motif that emits neutral actions has a neutral name.
 
 ## Running pipelines locally
 
