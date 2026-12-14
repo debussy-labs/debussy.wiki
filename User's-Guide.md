@@ -25,38 +25,40 @@ Basic terms
 Installation
 ============
 
-Debussy needs Python 3.11 or later. To generate Airflow DAGs, it needs Apache Airflow 3.4 or later (below 4), either local (`airflow standalone`, [Docker Compose](https://airflow.apache.org/docs/apache-airflow/stable/howto/docker-compose/index.html), [Astro CLI](https://github.com/astronomer/astro-cli)), self-hosted ([Kubernetes](https://airflow.apache.org/docs/helm-chart/stable/index.html)) or managed (a [Cloud Composer 3](https://cloud.google.com/composer/docs/composer-3/create-environments) environment running Airflow 3, Astro).
+Debussy needs Python 3.11.5 or later. To generate Airflow DAGs, it needs Apache Airflow 3.4 or later (below 4), which supports Python 3.11 to 3.14. Airflow can be local (`airflow standalone`, [Docker Compose](https://airflow.apache.org/docs/apache-airflow/stable/howto/docker-compose/index.html), [Astro CLI](https://github.com/astronomer/astro-cli)), self-hosted ([Kubernetes](https://airflow.apache.org/docs/helm-chart/stable/index.html)) or managed ([Cloud Composer 3](https://cloud.google.com/composer/docs/composer-3/create-environments) on Google Cloud, [Amazon MWAA](https://aws.amazon.com/managed-workflows-for-apache-airflow/) on AWS, [Astronomer](https://www.astronomer.io/) on any cloud; check that it offers Airflow 3.4).
 
-Debussy is on [PyPI](https://pypi.org/project/debussy/). The base package (`pip install debussy`) has the core, the local orchestrator, the `debussy` command, pandas, pyarrow and SQLAlchemy. It has no cloud SDK and no Airflow: install the extras your pipelines use.
+Debussy is on [PyPI](https://pypi.org/project/debussy/). The base package (`pip install debussy`) has the core, the local orchestrator, the `debussy` command, pandas, pyarrow and SQLAlchemy. It has no cloud SDK and no Airflow: install the extras of your platform and pipelines.
 
 | Extra | Adds | Use it for |
 | --- | --- | --- |
 | `airflow` | Apache Airflow 3.4+ and its standard and common SQL providers | Every pipeline that generates an Airflow DAG |
-| `gcp` | The Google Cloud client libraries (BigQuery, Cloud Storage, Dataproc, Secret Manager) | GCP pipelines run locally with `debussy run` |
-| `airflow-gcp` | `airflow`, `gcp` and the Airflow Google provider | GCP pipelines on Airflow |
+| `gcp`, `airflow-gcp` | The Google Cloud client libraries; with `airflow-gcp`, Airflow and its Google provider | A Google Cloud platform (Cloud Storage, BigQuery, Dataproc), locally or on Airflow |
+| `aws`, `airflow-aws` | `boto3`; with `airflow-aws`, Airflow and its Amazon provider | An AWS platform (S3), and reverse ETL to S3 |
+| `azure`, `airflow-azure` | The Azure Data Lake Storage and identity libraries; with `airflow-azure`, Airflow and its Microsoft Azure provider | An Azure platform (ADLS Gen2), and reverse ETL to Azure Blob Storage or ADLS |
 | `nocloud` | `duckdb` | Running with no cloud: a local folder for storage and a DuckDB file for the warehouse |
+| `actian`, `actian-jdbc` | `pyodbc` (with the Actian Client's ODBC driver), or `JPype1` (with Java) | The Actian warehouse and Ingres sources, over ODBC or JDBC |
+| `spark` | `pyspark` (with Java 17 or 21) | The Spark engine's `local` runner |
 | `dbt` | `dbt-bigquery` | dbt transformation pipelines |
 | `mysql`, `postgresql`, `mssql` | The database driver (`PyMySQL`, `psycopg`, `pymssql`) | RDBMS sources ingested with pandas and reverse ETL destinations, locally and as the Airflow fallback |
 | `airflow-mysql`, `airflow-postgresql`, `airflow-mssql` | `airflow`, the driver and the database's Airflow provider | The same databases on Airflow, through the provider's hook |
-| `sftp` | `paramiko` | Reverse ETL to SFTP, locally |
-| `airflow-sftp` | `airflow`, `sftp` and the Airflow SFTP provider | Reverse ETL to SFTP on Airflow |
-| `airflow-aws`, `airflow-azure` | `airflow` and the Amazon or Microsoft Azure provider | Reverse ETL to S3, Azure Blob Storage and Data Lake Storage Gen2 (Airflow only) |
+| `sftp`, `airflow-sftp` | `paramiko`; with `airflow-sftp`, Airflow and its SFTP provider | Reverse ETL to SFTP |
 
 Typical installations:
 
 ```bash
-pip install "debussy[airflow-gcp,dbt]"          # Airflow (e.g. Cloud Composer) with GCP and dbt pipelines
-pip install "debussy[airflow-gcp,airflow-mysql,airflow-sftp]"   # ... plus the reverse ETL destinations you use
-pip install "debussy[gcp,mysql]"                # GCP pipelines run locally, without Airflow
-pip install "debussy[nocloud]"                  # local runs with no cloud at all
+pip install "debussy[airflow-gcp,dbt]"
+pip install "debussy[airflow-gcp,airflow-mysql,airflow-sftp]"
+pip install "debussy[airflow-aws,actian]"
+pip install "debussy[gcp,mysql]"
+pip install "debussy[nocloud]"
 ```
 
-On Cloud Composer, add `debussy` with its extras to the environment's PyPI packages.
+The first is Airflow (for example Cloud Composer) with Google Cloud and dbt pipelines, the second adds the reverse ETL destinations you use, the third is Airflow on AWS with the Actian warehouse, the fourth runs Google Cloud pipelines locally without Airflow, and the last runs locally with no cloud at all. On a managed Airflow, add `debussy` with its extras to the environment's PyPI packages.
 
 Environment definition
 ======================
 
-A pipeline starts with an environment file: where each layer of data lives, on which warehouse, and with which provider's credentials. It is shared by all pipelines of the same Airflow instance unless one needs its own. Put it next to your pipelines, for example:
+A pipeline starts with an environment file: the data platform's cloud, its warehouse, and where each layer of data lives. It is shared by all pipelines of the same Airflow instance unless one needs its own. Put it next to your pipelines, for example:
 
 ```
 dags/
@@ -73,20 +75,19 @@ debussy init pipelines/environment.yaml --set project=my-gcp-project
 ```
 
 ```yaml
-providers:
-  main: {type: gcp, connection_id: google_cloud_debussy, project: my-gcp-project, region: us-central1, zone: us-central1-a}
-warehouse: {type: bigquery, provider: main}   # or duckdb
+platform: {type: gcp, connection_id: google_cloud_debussy, project: my-gcp-project, region: us-central1, zone: us-central1-a}
+warehouse: {type: bigquery}
 layers:
-  transient:   {landing_bucket: gs://my-gcp-project-debussy/landing}
-  raw:         {raw_vault_bucket: gs://my-gcp-project-debussy/raw_vault, raw_dataset: debussy_raw}
+  transient:   {landing_bucket: my-gcp-project-debussy/landing}
+  raw:         {raw_vault_bucket: my-gcp-project-debussy/raw_vault, raw_dataset: debussy_raw}
   clean:       {trusted_dataset: debussy_trusted}
   enhanced:    {refined_dataset: debussy_refined}
-  reverse_etl: {reverse_etl_dataset: debussy_reverse_etl, temp_dataset: debussy_temp, reverse_etl_bucket: gs://my-gcp-project-debussy/reverse_etl}
+  reverse_etl: {reverse_etl_dataset: debussy_reverse_etl, temp_dataset: debussy_temp, reverse_etl_bucket: my-gcp-project-debussy/reverse_etl}
 ```
 
-The layers follow the **TRACER** model (Transient, Raw, Clean, Enhanced, Reverse ETL). Pipelines read every key as `${DEBUSSY__<KEY>}` (`${DEBUSSY__PROJECT}`, `${DEBUSSY__RAW_DATASET}`...). `debussy env check` says which of its buckets and datasets exist, and `debussy env create` creates the missing ones after asking.
+`platform` is the cloud the data platform runs on (`gcp`, `aws` or `azure`): every bucket lives on it, so bucket values have no scheme. The warehouse is BigQuery (Google Cloud), Actian (any of the three) or DuckDB (no cloud). The layers follow the **TRACER** model (Transient, Raw, Clean, Enhanced, Reverse ETL). Pipelines read every key as `${DEBUSSY__<KEY>}` (`${DEBUSSY__PROJECT}`, `${DEBUSSY__RAW_DATASET}`...). `debussy env check` says which of its buckets and datasets exist, and `debussy env create` creates the missing ones after asking.
 
-[Environment and data layers](Environment-and-data-layers) describes every key, the layers, the Spark engine settings, a local example and how to upgrade a file from the flat layout of earlier versions.
+[Environment and data layers](Environment-and-data-layers) describes every key, the layers, other clouds (`providers`), the Spark engine settings, AWS, Azure and local examples, and how to upgrade a file from earlier layouts.
 
 Composition definition
 ======================
@@ -96,12 +97,10 @@ With an environment in place, choose a composition type, or write a custom compo
 | `composition_type` | Pipeline | Example |
 | --- | --- | --- |
 | `bigquery_ingestion` | BigQuery query to the warehouse | [`bigquery_ingestion_incr`](https://github.com/debussy-labs/debussy/tree/main/examples/data_ingestion/bigquery_ingestion_incr) |
-| `rdbms_ingestion` | Relational database to the warehouse | [`mysql_sakila_ingestion`](https://github.com/debussy-labs/debussy/tree/main/examples/data_ingestion/mysql_sakila_ingestion), [`postgresql_sakila_ingestion`](https://github.com/debussy-labs/debussy/tree/main/examples/data_ingestion/postgresql_sakila_ingestion), [`mssql_sakila_ingestion`](https://github.com/debussy-labs/debussy/tree/main/examples/data_ingestion/mssql_sakila_ingestion), [`sqlite_sakila_ingestion`](https://github.com/debussy-labs/debussy/tree/main/examples/data_ingestion/sqlite_sakila_ingestion) |
+| `rdbms_ingestion` | Relational database to the warehouse | [`mysql_sakila_ingestion`](https://github.com/debussy-labs/debussy/tree/main/examples/data_ingestion/mysql_sakila_ingestion), [`postgresql_sakila_ingestion`](https://github.com/debussy-labs/debussy/tree/main/examples/data_ingestion/postgresql_sakila_ingestion), [`mssql_sakila_ingestion`](https://github.com/debussy-labs/debussy/tree/main/examples/data_ingestion/mssql_sakila_ingestion), [`sqlite_sakila_ingestion`](https://github.com/debussy-labs/debussy/tree/main/examples/data_ingestion/sqlite_sakila_ingestion), [`ingres_sakila_ingestion`](https://github.com/debussy-labs/debussy/tree/main/examples/data_ingestion/ingres_sakila_ingestion) |
 | `dbt_transformation` | dbt project | [`sakila_transformation`](https://github.com/debussy-labs/debussy/tree/main/examples/data_transformation/sakila_transformation) |
-| `reverse_etl_warehouse_to_rdbms` | Warehouse to a database (MySQL, PostgreSQL, SQL Server, SQLite) | [`bigquery_to_mysql`](https://github.com/debussy-labs/debussy/tree/main/examples/reverse_etl/bigquery_to_mysql), [`bigquery_to_sqlite`](https://github.com/debussy-labs/debussy/tree/main/examples/reverse_etl/bigquery_to_sqlite), [`duckdb_to_sqlite`](https://github.com/debussy-labs/debussy/tree/main/examples/reverse_etl/duckdb_to_sqlite) |
-| `reverse_etl_warehouse_to_storage` | Warehouse to files (Cloud Storage, SFTP, a local path; S3 and Azure Storage on Airflow) | [`bigquery_to_storage`](https://github.com/debussy-labs/debussy/tree/main/examples/reverse_etl/bigquery_to_storage) |
-
-The reverse ETL types were named `reverse_etl_bigquery_to_mysql` and `reverse_etl_bigquery_to_storage` before 2.0.0rc2, when BigQuery was the only warehouse.
+| `reverse_etl_warehouse_to_rdbms` | Warehouse to a database (MySQL, PostgreSQL, SQL Server, SQLite) | [`bigquery_to_mysql`](https://github.com/debussy-labs/debussy/tree/main/examples/reverse_etl/bigquery_to_mysql), [`bigquery_to_sqlite`](https://github.com/debussy-labs/debussy/tree/main/examples/reverse_etl/bigquery_to_sqlite), [`actian_to_sqlite`](https://github.com/debussy-labs/debussy/tree/main/examples/reverse_etl/actian_to_sqlite), [`duckdb_to_sqlite`](https://github.com/debussy-labs/debussy/tree/main/examples/reverse_etl/duckdb_to_sqlite), and `_spark` variants |
+| `reverse_etl_warehouse_to_storage` | Warehouse to files (Cloud Storage, S3, ADLS, Azure Blob Storage, SFTP, a local path) | [`bigquery_to_storage`](https://github.com/debussy-labs/debussy/tree/main/examples/reverse_etl/bigquery_to_storage) |
 
 As an example, take an ingestion from a MySQL database, `mydb`, into the warehouse. Create a folder for the pipeline with its composition file and one schema file per table:
 
@@ -114,37 +113,40 @@ mysql_mydb_ingestion/
 
 There is no per-pipeline Python file: one loader file builds every pipeline (see [Deploying to Airflow](#deploying-to-airflow)).
 
-### Common parameters
+### Common keys
 
 Every composition file has:
 
 - **composition_type**: the type of pipeline (table above). Only YAML files with this key become pipelines.
 - **name**: the name of the composition.
-- **description**: a short description of the pipeline.
-- **dag_parameters**: Airflow [DAG parameters](https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html), such as `dag_id`, `schedule`, `start_date`, `catchup` and `tags`.
+- **pipeline**: the keys every orchestrator understands: `id`, `description`, `tags`, `schedule`, `timezone`, `start_date`, `end_date`, `max_active_runs`, `retries` and `retry_delay` (seconds). Settings of one orchestrator go under its name: `pipeline.airflow` takes `catchup`, `default_args` or any other DAG argument. On Airflow, the DAG id is `pipeline.id`.
+- **movements**: one entry per table or file, with the keys of the pipeline type.
 - **os_env_prefix** (optional): a prefix for the window variables. With `os_env_prefix: MYDB`, the YAML can use `${MYDB_WINDOW_START}` and `${MYDB_WINDOW_END}`, which render as the start and end of the run's data interval.
+- `${DEBUSSY__PIPELINE_FOLDER}` is the folder of the YAML file itself, so a pipeline names its schema files and SQL files next to it.
 
-### RDBMS ingestion parameters
+### RDBMS ingestion
 
-- **source_name** and **source_type**: the source system and its database (`mysql`, `postgresql`, `mssql`, `sqlite`, or another SQLAlchemy database with pandas).
-- **secret_manager_uri**: where the connection to the source is, as a JSON object:
+- **source**: `type` (`mysql`, `postgresql`, `mssql`, `sqlite`, `ingres`, or another SQLAlchemy database with pandas), `name` (the source system) and `connection`, where the connection to the source is, as a JSON object:
 
   | Value | Read from |
   | --- | --- |
   | `projects/<project>/secrets/<name>` | GCP Secret Manager, latest version |
   | `env:<VARIABLE>` | an environment variable |
   | `file:<path>` | a file |
+  | a connection id | locally `DEBUSSY__CONNECTION__<ID>`; on Airflow, an Airflow connection |
 
-  The object has `host`, `port`, `user`, `password`, and optionally `database` (default: `source_name`) and `driver`; or a SQLAlchemy `url`:
+  The object has `host`, `port`, `user`, `password`, and optionally `database` (default: `source.name`) and `driver`; or a SQLAlchemy `url`:
 
   ```json
   {"host": "XXX.XXX.XXX.XXX", "port": "3306", "user": "username", "password": "mypassword"}
   ```
 
-- **extraction_engine** (optional): `pandas` or `dataproc`.
-  - **pandas** runs the extraction query with SQLAlchemy and pandas inside the task and writes one Parquet file to the raw vault. No cluster is needed, and the whole query result is held in memory. It is the default when the pipeline has no Dataproc configuration.
-  - **dataproc** runs a PySpark script on a Dataproc cluster (`dataproc_config`) or on Dataproc Serverless (`dataproc_serverless_config`). It is the default when one of them is set. It supports MySQL, PostgreSQL and SQL Server. See the [`mysql_sakila_ingestion`](https://github.com/debussy-labs/debussy/tree/main/examples/data_ingestion/mysql_sakila_ingestion) and [`mysql_sakila_ingestion_serverless`](https://github.com/debussy-labs/debussy/tree/main/examples/data_ingestion/mysql_sakila_ingestion_serverless) examples and the [PySpark scripts](https://github.com/debussy-labs/debussy/tree/main/examples/scripts/pyspark/jdbc-to-gcs).
-- **ingestion_parameters**: one entry per table (a movement), with `name`, `extraction_query`, `extract_connection_id`, `raw_table_definition` (the schema file) and `data_partitioning` (the raw vault path and the warehouse partition).
+  The pandas engine reads in a read-only session, so an extraction query that writes fails instead of changing the source (SQL Server has none: give its user only `SELECT`).
+
+- **engine** (optional): `pandas` (the default) or `spark`.
+  - **pandas** runs the extraction query with SQLAlchemy and pandas inside the task and writes one Parquet file to the raw vault. No cluster is needed, and the whole query result is held in memory.
+  - **spark** runs Debussy's Spark job over JDBC. The environment's `engines.spark.runner` says where: `dataproc` or `dataproc_serverless` on Google Cloud, or `local` (`spark-submit` on the machine that runs the task, any platform). `engine: {type: spark, packages: [...], options: {...}}` adds the JDBC driver's Maven coordinate and the runner's settings. See [`composition_spark.yaml`](https://github.com/debussy-labs/debussy/blob/main/examples/data_ingestion/sqlite_sakila_ingestion/composition_spark.yaml) and the [local runs guide](https://github.com/debussy-labs/debussy/blob/main/docs/local.md#rdbms-ingestion-with-spark).
+- **movements**: one entry per table, with `name`, `extraction_query`, `extract_connection_id`, `raw_table_definition` (the schema file) and `data_partitioning` (`storage_partition_schema`, the raw vault path, and `destination_partition`, the warehouse partition).
 
 A complete composition file for our example, with the pandas engine:
 
@@ -152,28 +154,21 @@ A complete composition file for our example, with the pandas engine:
 composition_type: rdbms_ingestion
 os_env_prefix: MYSQL_MYDB
 name: mysql_mydb_ingestion
-source_name: mydb
-source_type: mysql
-description: MySQL mydb ingestion
-secret_manager_uri: projects/${DEBUSSY__PROJECT}/secrets/mydb-secret
-dag_parameters:
-  dag_id: mysql_mydb_ingestion
+source:
+  type: mysql
+  name: mydb
+  connection: projects/${DEBUSSY__PROJECT}/secrets/mydb-secret
+pipeline:
+  id: mysql_mydb_ingestion
   description: MySQL ingestion for the mydb database.
-  catchup: true
   schedule: "@daily"
   max_active_runs: 1
-  start_date:
-    year: 2026
-    month: 1
-    day: 1
-  tags:
-    - framework:debussy
-    - source:mydb
-    - type:ingestion
-    - load:incremental
-  default_args:
-    owner: debussy
-ingestion_parameters:
+  start_date: {year: 2026, month: 1, day: 1}
+  tags: [framework:debussy, source:mydb, type:ingestion, load:incremental]
+  airflow:
+    catchup: true
+    default_args: {owner: debussy}
+movements:
   - name: user
     extraction_query: >
       SELECT id, name, updated
@@ -181,9 +176,9 @@ ingestion_parameters:
       WHERE updated >= '{{ ${MYSQL_MYDB_WINDOW_START} }}'
         AND updated <  '{{ ${MYSQL_MYDB_WINDOW_END} }}'
     extract_connection_id: google_cloud_debussy
-    raw_table_definition: ${DEBUSSY__DAGS_FOLDER}/pipelines/mysql_mydb_ingestion/table_schemas/mydb_user.yaml
+    raw_table_definition: ${DEBUSSY__PIPELINE_FOLDER}/table_schemas/mydb_user.yaml
     data_partitioning:
-      gcs_partition_schema: >-
+      storage_partition_schema: >-
         _load_flag=incr/_ts_window_start={{ ${MYSQL_MYDB_WINDOW_START}
         }}/_ts_window_end={{ ${MYSQL_MYDB_WINDOW_END}
         }}/_ts_logical={{ logical_date.strftime('%Y-%m-%d %H:%M:%S%z')
@@ -191,23 +186,26 @@ ingestion_parameters:
       destination_partition: "{{ logical_date.strftime('%Y%m%d') }}"
 ```
 
-Templates use Airflow 3 names: `logical_date`, `data_interval_start`, `data_interval_end`, `params`. Build raw vault paths with `run_start` (when the run started) rather than `dag_run.start_date`: clearing tasks of a finished run keeps the same path. `${DEBUSSY__DAGS_FOLDER}` is the Airflow DAGs folder.
+Templates use Airflow 3 names: `logical_date`, `data_interval_start`, `data_interval_end`, `params`. Build raw vault paths with `run_start` (when the run started) rather than `dag_run.start_date`: clearing tasks of a finished run keeps the same path.
 
-Transformation compositions use **transformation_parameters** instead of `ingestion_parameters`; see the [`sakila_transformation`](https://github.com/debussy-labs/debussy/tree/main/examples/data_transformation/sakila_transformation) example.
+Transformation compositions have one movement per dbt project; see the [`sakila_transformation`](https://github.com/debussy-labs/debussy/tree/main/examples/data_transformation/sakila_transformation) example.
 
-### Reverse ETL parameters
+The keys of earlier versions (`dag_parameters` with `dag_id`; `ingestion_parameters`, `transformation_parameters` and `extraction_movements`; `extraction_engine`, `load_engine`, `spark_config` and `dataproc_config`; `source_type`, `source_name`, `source_connection` and `secret_manager_uri`; `gcs_partition_schema`) still work, with a deprecation warning, until 3.0. `debussy migrate` rewrites them.
 
-Reverse ETL compositions have **extraction_movements**, one per destination table or file. Each movement runs `reverse_etl_query` into a table of the reverse ETL dataset, snapshots it with `extraction_query_from_temp` (written in the warehouse's SQL dialect; `{reverse_etl_table_uri}` names the result table), exports the snapshot as a file (`output_config`, Parquet recommended), and delivers it:
+### Reverse ETL
 
-- **destination_type**: a database (`mysql`, `postgresql`, `mssql` or `sqlserver`, `sqlite`), or storage (`gcs`, `sftp`, `local`, `s3`, `azure_blob`, `adls`).
+Each movement of a reverse ETL composition is one destination table or file. It runs `reverse_etl_query` into a table of the reverse ETL dataset (replacing the run date's partition, so a rerun does not duplicate rows), snapshots it with `extraction_query_from_temp` (written in the warehouse's SQL dialect, inline or as a path to a `.sql` file; `{reverse_etl_table_uri}` names the result table), exports the snapshot as a file (`output_config`, Parquet recommended), and delivers it:
+
+- **destination_type**: a database (`mysql`, `postgresql`, `mssql` or `sqlserver`, `sqlite`), or storage (`gcs`, `s3`, `adls`, `azure_blob`, `sftp`, `local`).
 - **destination_uri**: for a database, `<table>` or `<schema>.<table>`. The rows are upserted by the table's primary key (`MERGE` on SQL Server); a table without one gets plain inserts, and a missing table is created from the file's columns. SQLite has no schemas, so there `<schema>` is a file `<schema>.db` next to the database file, attached under that name and created on first use. For storage, the object or the folder.
-- **destination_connection_id**: on Airflow an Airflow connection; locally `DEBUSSY__CONNECTION__<ID>`, a JSON object. It may also be a secret (`env:`, `file:`, Secret Manager), as `secret_manager_uri`.
+- **destination_connection_id**: on Airflow an Airflow connection; locally `DEBUSSY__CONNECTION__<ID>`, a JSON object. It may also be a secret (`env:`, `file:`, Secret Manager), as `source.connection`.
+- **batch_size** (optional): the rows per committed batch when loading a database (default 50000).
 
-Each run writes its rows to the destination, so rerunning a logical date into a table without a primary key duplicates them. The [local runs guide](https://github.com/debussy-labs/debussy/blob/main/docs/local.md#reverse-etl-to-a-database) has every destination and its Airflow operator.
+A database destination can also be loaded with Spark: `engine: {type: spark, packages: [<JDBC driver>]}` at the composition's top level writes a staging table over JDBC and merges it in one transaction (see [`duckdb_to_sqlite_spark`](https://github.com/debussy-labs/debussy/tree/main/examples/reverse_etl/duckdb_to_sqlite_spark)). Rerunning a logical date into a table without a primary key duplicates its rows. The [local runs guide](https://github.com/debussy-labs/debussy/blob/main/docs/local.md#reverse-etl-to-a-database) has every destination and its Airflow operator.
 
 ### Pipelines in Python
 
-YAML is the documented interface, but a pipeline can also be built in Python, for example to generate one ingestion per table. Build the same config objects (`ConfigRdbmsDataIngestion` and friends) and pass them to the loader. See [`mysql_sakila_ingestion_yamless.py`](https://github.com/debussy-labs/debussy/blob/main/examples/data_ingestion/mysql_sakila_ingestion/mysql_sakila_ingestion_yamless.py).
+YAML is the documented interface, but a pipeline can also be built in Python, for example to generate one ingestion per table. Build the same config objects (`ConfigRdbmsDataIngestion` and friends, with `movements=`, `engine=` and `source=`) and pass them to the loader. See [`mysql_sakila_ingestion_yamless.py`](https://github.com/debussy-labs/debussy/blob/main/examples/data_ingestion/mysql_sakila_ingestion/mysql_sakila_ingestion_yamless.py).
 
 Table schema definition
 =======================
@@ -249,7 +247,7 @@ partitioning:
   granularity: DAY
 ```
 
-`_hash_key` is the MD5 of the row's non-null values, written as text and concatenated in column order. The pandas engine and the PySpark script compute it the same way.
+`_hash_key` is the MD5 of the row's non-null values, written as text and concatenated in column order. The pandas engine and the Spark job compute it the same way.
 
 Deploying to Airflow
 ====================
@@ -279,7 +277,7 @@ dags/
     └── mysql_mydb_ingestion/
 ```
 
-The next time the scheduler parses the DAGs folder, Debussy generates the DAG, expanding the movements of the composition. On Airflow, `gcp_conn_id` and the other connection ids name Airflow connections, such as `google_cloud_debussy`. The environment must name a warehouse: a DAG without one fails to build. A DuckDB warehouse works on Airflow, with its actions run in the task, but a DuckDB file takes one writer at a time, so keep it for development.
+The next time the scheduler parses the DAGs folder, Debussy generates the DAG, expanding the movements of the composition; each task's **Docs** tab says what it runs and where. On Airflow, the platform's `connection_id` and the other connection ids name Airflow connections, such as `google_cloud_debussy` (on Google Cloud, set `"use_legacy_sql": false` in its extra, which the Google provider reads). Each cloud action uses its provider's operator; when the provider is not installed, Debussy runs the action in the task with `DebussyActionOperator` and logs a warning naming the package. The environment must name a warehouse: a DAG without one fails to build. A DuckDB warehouse works on Airflow, with its actions run in the task, but a DuckDB file takes one writer at a time, so keep it for development.
 
 The debussy command
 ===================
@@ -304,7 +302,7 @@ Local runs suit development, CI, demos and small jobs. Scheduling, catchup and p
 debussy init [FILE] [--set KEY=VALUE] [--no-input] [--force]
 ```
 
-Writes a new environment file (default: `environment.yaml`). It asks for the provider (`gcp`, or `none` for local folders and DuckDB), the project, region and connection, the warehouse, a base location for the buckets and each layer's bucket or dataset, with a default for each: press Enter to accept it. `--set` answers a question ahead (`--set project=my-project`, `--set provider=none`, `--set base=/data`), `--no-input` takes the defaults for the rest, and `--force` overwrites an existing file. See [Environment and data layers](Environment-and-data-layers).
+Writes a new environment file (default: `environment.yaml`). It asks for the platform (`gcp`, `aws`, `azure`, or `none` for local folders and DuckDB), the cloud's project or account, region and connection, the warehouse, a base location for the buckets and each layer's bucket or dataset, with a default for each: press Enter to accept it. `--set` answers a question ahead (`--set project=my-project`, `--set platform=none`, `--set base=/data`), `--no-input` takes the defaults for the rest, and `--force` overwrites an existing file. See [Environment and data layers](Environment-and-data-layers).
 
 ### debussy env
 
@@ -313,7 +311,7 @@ debussy env check
 debussy env create [--yes]
 ```
 
-`check` lists each bucket the environment names once, with the keys that use it, and the warehouse schema of each layer, with its state: `ok`, `missing`, or `unknown` with the reason (no credentials, no permission). `create` lists the missing ones, asks, and creates them in the provider's project and region; `--yes` skips the question. Nothing that exists is changed or deleted. A local path is a folder; on DuckDB a schema is created in the warehouse file. Both exit with 1 while something is missing or unknown.
+`check` lists each bucket the environment names once, with the keys that use it, and the warehouse schema of each layer, with its state: `ok`, `missing`, or `unknown` with the reason (no credentials, no permission). `create` lists the missing ones, asks, and creates them in the platform's project and region; `--yes` skips the question. Nothing that exists is changed or deleted. A local path is a folder; on DuckDB a schema is created in the warehouse file. Both exit with 1 while something is missing or unknown.
 
 ### Choosing the pipeline
 
@@ -364,7 +362,7 @@ Prints the tasks in the order they run, without running them: each task's id, it
 ```text
 Pipeline sqlite_sakila_ingestion: 8 tasks
 1. DataIngestionMovement_film_actor.StartPhrase.StartMotif.begin_dag  [debussy.begin]
-2. DataIngestionMovement_film_actor.StartPhrase.StartMotif.log_input  [debussy.core.motif.lifecycle.log_input]  (after 1)
+2. DataIngestionMovement_film_actor.StartPhrase.StartMotif.log_input  [debussy.core.lifecycle.log_input]  (after 1)
 3. DataIngestionMovement_film_actor.CreateOrUpdateRawTablePhrase.CreateTableMotif.create_empty_table  [warehouse.create_table]  (after 2)
 ...
 6. DataIngestionMovement_film_actor.IngestionSourceToRawVaultStoragePhrase.PandasExportRdbmsTableToStorageMotif.rdbms_to_raw_vault  [rdbms.to_storage]  (after 5)
@@ -397,10 +395,10 @@ Set `--data-interval-end` for incremental pipelines: with the default, the windo
 
 **How it runs.** A task's return value is passed on to later tasks (`ti.xcom_pull` by task id). A failed task is retried as many times as its `retries` say, with `--retry-delay SECONDS` between attempts. After the first failure no other task runs, except cleanup tasks marked `always_run` (such as deleting a Dataproc cluster). Logs are `key=value` lines on stderr; `-q` keeps only warnings and errors.
 
-**The run summary.** Every run writes a JSON summary to `.debussy/runs/<pipeline>/<run id>.json` (or `--summary FILE`): the run's dates, `run_start`, params, and each task's state, attempts, times, result and error. The last line of the output says where:
+**The run summary.** Every run writes a JSON summary to `.debussy/local/runs/<pipeline>/<run id>.json` (the local home, `DEBUSSY__LOCAL__HOME` moves it) (or `--summary FILE`): the run's dates, `run_start`, params, and each task's state, attempts, times, result and error. The last line of the output says where:
 
 ```text
-sqlite_sakila_ingestion: success (8 success). Summary: .debussy/runs/sqlite_sakila_ingestion/local__2026-12-03T18-35-32.323063-00-00.json
+sqlite_sakila_ingestion: success (8 success). Summary: .debussy/local/runs/sqlite_sakila_ingestion/local__2026-12-03T18-35-32.323063-00-00.json
 ```
 
 **Partial reprocessing** reruns part of a pipeline:
@@ -413,49 +411,52 @@ sqlite_sakila_ingestion: success (8 success). Summary: .debussy/runs/sqlite_saki
 
 ```bash
 debussy run pipeline.yaml --only '*.rdbms_to_raw_vault' --logical-date 2026-01-01 --data-interval-end 2026-01-02
-debussy run pipeline.yaml --resume .debussy/runs/mysql_mydb_ingestion/<run id>.json
+debussy run pipeline.yaml --resume .debussy/local/runs/mysql_mydb_ingestion/<run id>.json
 ```
 
-**Where the data goes.** The `warehouse.*` tasks run on the environment's warehouse: BigQuery with the credentials described below, or a DuckDB file. Without a warehouse in the environment, a local run uses DuckDB (`.debussy/local/warehouse.duckdb`) and the storage folder `.debussy/local/storage`, with a warning. Two options run any pipeline with no cloud (they need the `nocloud` extra):
+**Where the data goes.** The `warehouse.*` tasks run on the environment's warehouse (BigQuery, Actian or a DuckDB file), with the credentials described below. Without a warehouse in the environment, a local run uses DuckDB in the local home (`.debussy/local/data/warehouse.duckdb`, and `.debussy/local/data/storage` as the storage root), with a warning. Three options run any pipeline with no cloud (they need the `nocloud` extra):
 
 | Option | Meaning |
 | --- | --- |
-| `--storage-root DIR` | Read and write `gs://<bucket>/<path>` as `DIR/<bucket>/<path>` (sets `DEBUSSY__NOCLOUD__STORAGE_ROOT`) |
-| `--warehouse FILE` | Run the warehouse actions on this DuckDB file, whatever the environment's warehouse. A table `<catalog>.<schema>.<table>` (on BigQuery `<project>.<dataset>.<table>`) is the DuckDB table `<schema>.<table>` (sets `DEBUSSY__NOCLOUD__WAREHOUSE`) |
+| `--local` | Run in the local home: `--storage-root .debussy/local/data/storage --warehouse .debussy/local/data/warehouse.duckdb`, unless those are given |
+| `--storage-root DIR` | Read and write `<scheme>://<bucket>/<path>` as `DIR/<bucket>/<path>` (sets `DEBUSSY__NOCLOUD__STORAGE_ROOT`) |
+| `--warehouse FILE` | Run the warehouse actions on this DuckDB file, whatever the environment's warehouse. A table `<catalog>.<schema>.<table>` is the DuckDB table `<schema>.<table>` (sets `DEBUSSY__NOCLOUD__WAREHOUSE`) |
 
 The [`sqlite_sakila_ingestion`](https://github.com/debussy-labs/debussy/tree/main/examples/data_ingestion/sqlite_sakila_ingestion) example walks through it, from SQLite to Parquet files in a folder to DuckDB, and [`duckdb_to_sqlite`](https://github.com/debussy-labs/debussy/tree/main/examples/reverse_etl/duckdb_to_sqlite) takes the result back to SQLite with a reverse ETL:
 
 ```bash
-python -c "import sqlite3, sys; sqlite3.connect(sys.argv[1]).executescript(open(sys.argv[2]).read())" \
-  sakila.db examples/data_ingestion/sqlite_sakila_ingestion/sakila.sql
+python -c "import sqlite3, sys; sqlite3.connect(sys.argv[1]).executescript(open(sys.argv[2]).read())" sakila.db examples/data_ingestion/sqlite_sakila_ingestion/sakila.sql
 export SQLITE_SAKILA_CONNECTION='{"path": "sakila.db"}'
 export DEBUSSY__CONNECTION__SQLITE_REVERSE_ETL='{"type": "sqlite", "path": "sakila.db"}'
-NOCLOUD=(--storage-root .debussy/lake --warehouse .debussy/warehouse.duckdb)
-
-debussy run examples/data_ingestion/sqlite_sakila_ingestion/composition.yaml \
-  --logical-date 2006-02-15 --data-interval-end 2006-02-16 "${NOCLOUD[@]}"
-debussy run examples/reverse_etl/duckdb_to_sqlite/composition.yaml \
-  --logical-date 2022-01-01 "${NOCLOUD[@]}"
+debussy run examples/data_ingestion/sqlite_sakila_ingestion/composition.yaml --local --logical-date 2006-02-15 --data-interval-end 2006-02-16
+debussy run examples/reverse_etl/duckdb_to_sqlite/composition.yaml --local --logical-date 2022-01-01
 ```
 
 The second run writes the table `films_per_actor` to `reverse_etl.db`, next to `sakila.db`.
 
-### Google Cloud credentials
+### Credentials
 
-Locally, a connection id such as `google_cloud_debussy` selects the credentials. They come from `DEBUSSY__GCP__<CONN_ID>`, the connection id in upper case, holding a JSON object with any of `project`, `key_path` (a service account key file) and `location`:
+Locally, a connection id selects the credentials, read from a variable named after it in upper case, holding a JSON object:
+
+| Connection of | Variable | Keys | Without it |
+| --- | --- | --- | --- |
+| a Google Cloud platform | `DEBUSSY__GCP__<ID>` | `project`, `key_path` (a service account key file), `location` | Application Default Credentials (`gcloud auth application-default login`) |
+| an AWS platform or provider | `DEBUSSY__AWS__<ID>` | `aws_access_key_id`, `aws_secret_access_key`, `aws_session_token`, `profile_name`, `region_name`, `endpoint_url` | the default chain (profile, role) |
+| an Azure platform or provider | `DEBUSSY__AZURE__<ID>` | `account_key`, `sas_token`, or `tenant_id`, `client_id` and `client_secret` | `DefaultAzureCredential` (`az login`, a managed identity) |
+| a database, SFTP, the Actian warehouse | `DEBUSSY__CONNECTION__<ID>` | the database's keys (`host`, `port`, `user`, `password`, `database`...) | none |
 
 ```bash
 export DEBUSSY__GCP__GOOGLE_CLOUD_DEBUSSY='{"project": "my-project", "key_path": "~/keys/debussy.json"}'
 ```
 
-Without it, Debussy uses Application Default Credentials (`gcloud auth application-default login` or `GOOGLE_APPLICATION_CREDENTIALS`), with the project from `GOOGLE_CLOUD_PROJECT` or the credentials. Source database connections come from `secret_manager_uri` (Secret Manager, `env:` or `file:`), as on Airflow.
+Source connections can also be secrets (`source.connection`: Secret Manager, `env:` or `file:`), as on Airflow. On Airflow, every connection id is an Airflow connection.
 
 ### What runs only on Airflow today
 
 `debussy validate` names the tasks the local orchestrator cannot run:
 
 - dbt transformations (`dbt.run`).
-- Reverse ETL to S3, Azure Blob Storage and Data Lake Storage Gen2.
+- Reverse ETL to Azure Blob Storage (`destination_type: azure_blob`).
 - The BigQuery ingestion examples, whose source is a BigQuery query, need BigQuery.
 
 The [local runs guide](https://github.com/debussy-labs/debussy/blob/main/docs/local.md) in the repository has the same reference, kept next to the code.
@@ -463,4 +464,6 @@ The [local runs guide](https://github.com/debussy-labs/debussy/blob/main/docs/lo
 Upgrading from 1.x
 ==================
 
-Debussy 2.0 renames the package (`debussy_concert` becomes `debussy`, and the environment variable prefix becomes `DEBUSSY__`), needs Airflow 3.4+, replaces the per-pipeline DAG files and `airflow_easy_setup` with `load_dags`, and moves Airflow, Google Cloud, dbt, MySQL and SFTP into extras. `debussy_airflow` is no longer needed. Follow the [migration guide](https://github.com/debussy-labs/debussy/blob/main/docs/migration.md), and see the [changelog](https://github.com/debussy-labs/debussy/blob/main/CHANGELOG.md) for every change.
+Debussy 2.0 renames the package (`debussy_concert` becomes `debussy`, and the environment variable prefix becomes `DEBUSSY__`), needs Airflow 3.4+, replaces the per-pipeline DAG files and `airflow_easy_setup` with `load_dags`, moves Airflow, the clouds, dbt and the database drivers into extras, and groups the environment file by platform, warehouse and layer. `debussy_airflow` is no longer needed.
+
+`debussy migrate <dags folder>` shows what changes, and `--write` applies it: it adds `composition_type` and `os_env_prefix` to each composition YAML, rewrites the 1.x keys (`dag_parameters`, the movements, source and engine keys, `gcs_partition_schema`), renames the Airflow 2 template names, converts the environment file, and replaces the `airflow_easy_setup` files with one `load_dags` file. It lists what is left by hand. Follow the [migration guide](https://github.com/debussy-labs/debussy/blob/main/docs/migration.md), and see the [changelog](https://github.com/debussy-labs/debussy/blob/main/CHANGELOG.md) for every change.
