@@ -32,6 +32,16 @@ The cloud the data platform runs on: every bucket of the environment lives there
 | Azure | ADLS Gen2 | `DEBUSSY__AZURE__<ID>`, else `DefaultAzureCredential` | `azure`, `airflow-azure` |
 | No cloud | Local folders | none | `nocloud` |
 
+## File formats
+
+| Format | Where | Status |
+| --- | --- | --- |
+| [Apache Parquet](https://parquet.apache.org/) | The raw vault (every ingestion), and the files a reverse ETL exports (recommended: it keeps the column types and NULLs) | Supported |
+| CSV | Files a reverse ETL exports | Supported |
+| JSON | Files a reverse ETL exports | Supported |
+| [Apache Iceberg](https://iceberg.apache.org/), [Delta Lake](https://delta.io/), [Apache Hudi](https://hudi.apache.org/) | The raw vault, as open table formats | Planned |
+| [Apache Avro](https://avro.apache.org/), [Apache ORC](https://orc.apache.org/) | The raw vault and reverse ETL exports | Planned |
+
 ## Warehouses
 
 | Warehouse | Status | Reads the raw vault from | Notes |
