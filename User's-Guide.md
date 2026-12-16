@@ -1,6 +1,6 @@
 # User's Guide
 
-This guide covers Debussy 2.0. It takes you from installation to a pipeline running on Airflow, or locally with [the `debussy` command](#the-debussy-command).
+This guide covers Debussy 2.0. It takes you from installation to a pipeline running on Airflow, or locally with [the `debussy` command](#the-debussy-command). To try Debussy first, with no cloud, follow the [quickstart](https://github.com/debussy-labs/debussy/blob/main/docs/quickstart.md).
 
 1. [Basic terms](#basic-terms)
 2. [Installation](#installation)
@@ -205,7 +205,66 @@ A database destination can also be loaded with Spark: `engine: {type: spark, pac
 
 ### Pipelines in Python
 
-YAML is the documented interface, but a pipeline can also be built in Python, for example to generate one ingestion per table. Build the same config objects (`ConfigRdbmsDataIngestion` and friends, with `movements=`, `engine=` and `source=`) and pass them to the loader. See [`mysql_sakila_ingestion_yamless.py`](https://github.com/debussy-labs/debussy/blob/main/examples/data_ingestion/mysql_sakila_ingestion/mysql_sakila_ingestion_yamless.py).
+YAML is the documented interface, but a pipeline can also be built in Python, for example to generate one ingestion per table. Build the same config objects (`ConfigRdbmsDataIngestion` and friends, with `pipeline=`, `source=`, `engine=` and `movements=`) and pass them to the loader with `load_dags(globals(), pipelines=[config])`. Abridged from [`mysql_sakila_ingestion_yamless.py`](https://github.com/debussy-labs/debussy/blob/main/examples/data_ingestion/mysql_sakila_ingestion/mysql_sakila_ingestion_yamless.py):
+
+```python
+import datetime as dt
+
+from debussy.orchestrator.airflow import load_dags
+from debussy.core.config.pipeline import ConfigPipeline
+from debussy.core.config.environment import ConfigEnvironment
+from debussy.pipeline.data_ingestion.config.movement_parameters import (
+    RdbmsDataIngestionMovementParameters,
+)
+from debussy.pipeline.data_ingestion.config.rdbms import (
+    ConfigRdbmsDataIngestion,
+)
+
+environment = ConfigEnvironment.load_from_file("examples/environment.yaml")
+pipeline = ConfigPipeline(
+    id="mysql_sakila_ingestion_yamless",
+    description="MySQL ingestion example from the Sakila sample database",
+    start_date=dt.datetime(2006, 2, 15),
+    schedule="@daily",
+    orchestrators={"airflow": {"catchup": True}},
+)
+composition = ConfigRdbmsDataIngestion(
+    name="mysql_sakila_ingestion_yamless",
+    pipeline=pipeline,
+    environment=environment,
+    source={
+        "type": "mysql",
+        "name": "sakila",
+        "connection": f"projects/{environment.project}/secrets/debussy_mysql_dev",
+    },
+    engine={
+        "type": "spark",
+        "options": {"machine_type": "n1-standard-2", "num_workers": 0},
+    },
+    movements=[
+        RdbmsDataIngestionMovementParameters(
+            name="category",
+            extract_connection_id="google_cloud_debussy",
+            extraction_query="SELECT category_id, name, last_update FROM sakila.category",
+            raw_table_definition={
+                "fields": [
+                    {"name": "category_id", "data_type": "INT64"},
+                    {"name": "name", "data_type": "STRING"},
+                    {"name": "last_update", "data_type": "TIMESTAMP"},
+                ]
+            },
+            data_partitioning={
+                "storage_partition_schema": "_load_flag=incr/_logical_ts={{ logical_date }}",
+                "destination_partition": "{{ logical_date.strftime('%Y%m%d') }}",
+            },
+        )
+    ],
+)
+
+load_dags(globals(), pipelines=[composition])
+```
+
+The `debussy` command takes such a pipeline as `path/to/file.py:name` (see [Choosing the pipeline](#choosing-the-pipeline)).
 
 Table schema definition
 =======================
@@ -290,9 +349,10 @@ Local runs suit development, CI, demos and small jobs. Scheduling, catchup and p
 | --- | --- | --- |
 | [`debussy init`](#debussy-init) | Writes a new environment file, asking for its values | No |
 | [`debussy env`](#debussy-env) | `check`: lists the environment's buckets and schemas and which exist; `create`: creates the missing ones, after asking | `create` only |
-| [`debussy plan`](#debussy-plan) | Prints the tasks in the order they run | No |
+| [`debussy plan`](#debussy-plan) | Prints the tasks in the order they run, as a list, a tree or a graph | No |
 | [`debussy validate`](#debussy-validate) | Loads the pipeline and checks that every task can run locally | No |
 | [`debussy run`](#debussy-run) | Validates, then runs the tasks | Yes |
+| [`debussy migrate`](#debussy-migrate) | Rewrites a 1.x project (pipelines, DAG files, environment) for 2.0 | With `--write` only |
 
 `debussy -h` (also `--help`, or `debussy` alone) lists the commands, `debussy <command> -h` lists a command's options, and `debussy -v` (`--version`) prints the installed version.
 
@@ -354,7 +414,7 @@ A loading error (exit code 2) means the pipeline could not be built at all, for 
 
 ```bash
 debussy plan pipelines/mysql_mydb_ingestion/composition.yaml
-debussy plan pipelines/mysql_mydb_ingestion/composition.yaml --json
+debussy plan pipelines/mysql_mydb_ingestion/composition.yaml --format tree
 ```
 
 Prints the tasks in the order they run, without running them: each task's id, its action (a named action in brackets, or the Python function it calls) and the tasks it waits for. Use it to see what a pipeline does, or to find the task ids for `--only` and `--from`.
@@ -371,6 +431,39 @@ Pipeline sqlite_sakila_ingestion: 8 tasks
 ```
 
 Task ids follow the semantic model: `<movement>.<phrase>.<motif>.<task>`, the same ids as in Airflow. `--json` prints the whole graph instead (groups, tasks with their params, and edges), for scripts and tools.
+
+`--format` picks the view:
+
+| Format | What it prints |
+| --- | --- |
+| `text` (default) | The tasks in run order, numbered, as above |
+| `tree` | The movements, phrases and motifs as a tree in the terminal, with the tasks numbered in run order |
+| `mermaid` | A flowchart for [Mermaid](https://mermaid.js.org/): paste it in a `mermaid` code block on GitHub, this wiki or VS Code |
+| `dot` | A graph for [Graphviz](https://graphviz.org/): `debussy plan pipeline.yaml --format dot \| dot -Tsvg -o plan.svg` |
+| `json` | The whole graph as data (groups, tasks with their params, and edges), for scripts and tools; also `--json` |
+
+```text
+Pipeline sqlite_sakila_ingestion: 8 tasks
+└── DataIngestionMovement_film_actor (movement)
+    ├── StartPhrase (phrase)
+    │   └── StartMotif (motif)
+    │       ├── 1. begin_dag  [debussy.begin]
+    │       └── 2. log_input  [debussy.core.lifecycle.log_input]
+    ├── CreateOrUpdateRawTablePhrase (phrase)
+    │   └── CreateTableMotif (motif)
+    │       ├── 3. create_empty_table  [warehouse.create_table]
+    │       └── 4. update_table_resources  [warehouse.update_table]
+    ├── IngestionSourceToRawVaultStoragePhrase (phrase)
+    │   └── PandasExportRdbmsTableToStorageMotif (motif)
+    │       ├── 5. begin_film_actor  [debussy.begin]
+    │       └── 6. rdbms_to_raw_vault  [rdbms.to_storage]
+    ├── RawVaultStorageLoadToDataWarehouseRawPhrase (phrase)
+    │   └── 7. load_raw_vault_to_raw_table  [warehouse.load]
+    └── EndPhrase (phrase)
+        └── 8. EndMotif  [debussy.noop]
+```
+
+The [quickstart](https://github.com/debussy-labs/debussy/blob/main/docs/quickstart.md#4-look-at-the-pipeline) shows the Mermaid graph drawn.
 
 ### debussy run
 
@@ -433,6 +526,17 @@ debussy run examples/reverse_etl/duckdb_to_sqlite/composition.yaml --local --log
 ```
 
 The second run writes the table `films_per_actor` to `reverse_etl.db`, next to `sakila.db`.
+
+### debussy migrate
+
+```bash
+debussy migrate dags/            # what would change, and what is left by hand
+debussy migrate dags/ --diff     # the same, with a diff of each file
+debussy migrate dags/ --write    # apply it
+debussy migrate dags/ --check    # in CI: exit 1 while something would change
+```
+
+Rewrites a Debussy 1.x project, or files of a 2.0 pre-release, for 2.0: pipeline YAML files, `airflow_easy_setup` DAG files and environment files in the flat layout. It edits the YAML as text, so comments stay, and changes nothing without `--write`. `--dags-folder` is the folder `${DEBUSSY_CONCERT__DAGS_FOLDER}` stood for (default: the folder given). See [Upgrading from 1.x](#upgrading-from-1x).
 
 ### Credentials
 

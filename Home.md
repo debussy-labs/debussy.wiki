@@ -7,6 +7,8 @@
 3. [How does Debussy work?](#how-does-debussy-work)
 4. [Where to go next](#where-to-go-next)
 
+> **New here?** Run your first pipeline with the [quickstart](https://github.com/debussy-labs/debussy/blob/main/docs/quickstart.md), read [why Debussy](Why-Debussy), then the [User's Guide](User's-Guide) and the [examples](https://github.com/debussy-labs/debussy/tree/main/examples).
+
 > These pages describe **Debussy 2.0**: the `debussy` package on PyPI, for Python 3.11.5+ and Airflow 3.4+. The frozen 1.x line (`debussy_concert` and `debussy_airflow`, for Airflow 2) stays on the `1.x` branch. To upgrade, see the [migration guide](https://github.com/debussy-labs/debussy/blob/main/docs/migration.md).
 
 ## What is Debussy?
@@ -125,84 +127,17 @@ Not every combination exists yet: dbt runs on Airflow only, Azure Blob Storage i
 
 Debussy 2.0 is a single package, [`debussy`](https://github.com/debussy-labs/debussy). The former `debussy_airflow` library is no longer needed: its operators and hooks now live in `debussy.orchestrator.airflow` and in the Airflow side of each provider. The core imports no orchestrator, engine or cloud SDK, and the orchestrators and pipelines import no provider package: each provider declares what it offers, and the orchestrators read those declarations. Each orchestrator, cloud and database driver is an [extra](User's-Guide#installation), so you install only what your platform uses.
 
-#### What lives where
-
-```
-debussy/
-├── __init__.py
-├── __main__.py         # python -m debussy
-├── cli/                # the debussy command: init, env, plan, validate, run
-│   │                   # (pipelines.py, environment.py)
-│   └── migrate/        #   debussy migrate: 1.x pipelines, DAG files and environment
-├── core/               # imports no orchestrator, engine or cloud SDK
-│   ├── model/          #   the semantic model: composition, movement, phrase, motif
-│   ├── contracts/      #   what orchestrators and providers implement:
-│   │   ├── tasks/      #     TaskSpec, RunContext, ActionRegistry, each task's doc_md
-│   │   ├── actions/    #     the named actions and their params: warehouse, spark,
-│   │   │               #     storage, rdbms, credentials, dbt
-│   │   ├── table.py    #     the neutral table definition the warehouse actions take
-│   │   └── workflow.py #     the workflow service an orchestrator implements, build_workflow
-│   ├── config/         #   the pipeline (pipeline.py, the YAML shape in shape.py), the
-│   │   │               #   composition config, finding and loading pipeline YAML
-│   │   └── environment/ #  platform, providers, warehouse, TRACER layers and engines;
-│   │                   #   earlier layouts (migration.py); debussy init (scaffold.py)
-│   ├── deprecation.py  #   the warning of old keys and names, until 3.0
-│   ├── lifecycle.py    #   the start and end of every pipeline (debussy.begin, debussy.noop)
-│   └── local.py        #   the local home (.debussy/local)
-├── engine/             # processing engines
-│   ├── pandas/         #   runs inside the task (base install): RDBMS extraction to
-│   │                   #   Parquet, and files loaded into databases by the reverse ETL
-│   └── spark/          #   the Spark jobs a runner runs (Dataproc, local spark-submit),
-│                       #   JDBC URLs and drivers; declares engines.spark and its questions
-├── orchestrator/       # where the pipelines run
-│   ├── airflow/        #   no cloud-specific code (extra: airflow); load_dags
-│   │   ├── dag/        #     how a pipeline becomes a DAG: service, loader, run_dates, arguments
-│   │   ├── tasks/      #     how a TaskSpec becomes an operator: build, actions (the
-│   │   │               #     action table), fallback (DebussyActionOperator)
-│   │   └── operators/  #     Debussy's own operators: lifecycle, rdbms, staging, storage,
-│   │                   #     credentials, connections, storages, dbt
-│   └── local/          #   in-process runs, used by the debussy command (base install)
-├── pipeline/           # the pipelines Debussy ships, one package per pipeline type
-│   ├── data_ingestion/ #   BigQuery and RDBMS sources to the warehouse: composition/,
-│   │                   #   config/, movement.py, phrase/, motif/, protocols.py
-│   ├── data_transformation/  # dbt: composition.py, config.py, movement.py, phrase.py...
-│   └── reverse_etl/    #   from the warehouse back to databases and files
-└── provider/           # where the data and the credentials are, grouped by kind
-    ├── __init__.py     #   PROVIDER_PACKAGES, and what each package may declare
-    ├── routing/        #   neutral routers that read the declarations: warehouse, spark,
-    │                   #   storage, resources (debussy env check / create)
-    ├── connections/    #   a connection's settings, secrets (secrets.py), credentials
-    │                   #   staged for remote jobs (staged.py), database drivers
-    │                   #   (drivers.py), downloaded JARs (jars.py)
-    ├── cloud/          #   where pipelines run and keep their files:
-    │   ├── gcp/        #     Cloud Storage, BigQuery (bigquery/), Dataproc (dataproc/),
-    │   │               #     Secret Manager (extra: gcp); airflow.py (extra: airflow-gcp)
-    │   ├── aws/        #     S3 with boto3, the local Spark runner's S3A (extra: aws)
-    │   ├── azure/      #     ADLS Gen2, the local Spark runner's ABFS (extra: azure)
-    │   └── nocloud/    #     local folders, a DuckDB warehouse (duckdb/), the local
-    │                   #     Spark runner (extra: nocloud)
-    ├── platform/       #   data platforms on any cloud:
-    │   └── actian/     #     Ingres sources and the Actian warehouse (data_platform/),
-    │                   #     over ODBC or JDBC (extras: actian, actian-jdbc)
-    └── transfer/       #   ways to move files that are no cloud's storage:
-        └── sftp/       #     SFTP with paramiko; airflow.py uses the SFTP provider
-```
-
-#### Where to add things
-
-- A pipeline type or a motif goes in `pipeline/`, one package per pipeline type (see [Code layout rules](Contributing-Guide#code-layout-rules)). Motifs describe their work as `TaskSpec` objects (`debussy.core.contracts.tasks`): a Python callable, or a named action such as `warehouse.load`. Each family of actions has a contract module in `debussy.core.contracts.actions` (`warehouse`, `spark`, `storage`, `rdbms`, `credentials`, `dbt`) with the action names and their params; a new pipeline type is registered in `COMPOSITION_TYPES` (`debussy/pipeline/__init__.py`). Motifs that emit neutral actions have neutral names (`LoadStorageToTableMotif`, `CreateTableMotif`, `WarehouseQueryMotif`...).
-- A new family of actions gets its contract module in `core/contracts/actions/`. A named action is implemented once per orchestrator: locally as a callable, usually from a provider (`LOCAL_ACTIONS` in the provider package, collected by `orchestrator/local/actions.py`), and on Airflow as an operator. A cloud action's operator is declared in the Airflow side of its provider (`airflow.py`: `OPERATOR_ACTIONS` and `FACTORIES`), which `orchestrator/airflow/tasks/actions.py` collects; cloud-neutral actions are declared there directly, with their operators in `orchestrator/airflow/operators/`.
-- A provider goes in `provider/<kind>/<name>/` (`cloud/`, `platform/`, `transfer/`; a new kind, such as `api/` for web API sources, adds its package) with its extra, and in `PROVIDER_PACKAGES`. Its `__init__` declares what it offers, and the routers, the core and the orchestrators read those declarations, so they name no provider: `FILE_SYSTEMS` and `BUCKETS` (its storage, for runs and for `debussy env`), `STORAGE_SCHEMES` and `BUCKET_URIS` (its URIs), `SCAFFOLD` (its `debussy init` questions), `WAREHOUSES`, `WAREHOUSE_LOAD_SCHEMES` and `WAREHOUSE_CONNECTIONS` (a warehouse and what it reads), `SPARK_RUNNERS` and `SPARK_STORAGE` (Spark), `SECRET_STORES`, `STORAGE_DESTINATIONS`, `LOCAL_ACTIONS`, `EXTRAS` and `AIRFLOW`. The docstring of `debussy.provider` lists them all. `airflow.py` is the only module of a provider that imports Airflow.
-- An engine goes in `engine/<engine>/`. An engine that runs outside the task, on a runner, is listed in `ENGINE_PACKAGES` (`debussy/engine/__init__.py`) and declares its `engines.<name>` section (`ENVIRONMENT`) and its `debussy init` questions (`SCAFFOLD`); the providers declare its runners (Spark: `SPARK_RUNNERS`, with the platform each runs on). The core names no engine.
-- A warehouse implements the five `warehouse.*` actions of `debussy.core.contracts.actions.warehouse` in `<provider>/<product>/warehouse.py` (BigQuery in `cloud/gcp/bigquery/warehouse.py`, Actian in `platform/actian/data_platform/warehouse.py`), declared in the provider's `WAREHOUSES` (and, for Airflow operators, `AIRFLOW_WAREHOUSES` in its `airflow.py`). It may also define `schema_exists` and `create_schema` for `debussy env`. A cloud's warehouse goes in that cloud's provider (Redshift in `cloud/aws/redshift/`), a cloud-agnostic one in a platform of its own (`platform/snowflake/`). `debussy.provider.routing.warehouse` explains the steps. Without Airflow operators, its actions run in the task with `DebussyActionOperator`.
-- On Airflow, a cloud action whose provider is not installed (or with `DEBUSSY__AIRFLOW__USE_PROVIDER_OPERATORS=false`) runs its local function inside the task (`DebussyActionOperator`), with the Airflow connection's credentials and a warning; it needs the cloud's client libraries and loses deferrable mode, job links, job cancellation and OpenLineage.
+Contributors: the [Contributing Guide](Contributing-Guide#code-structure) has the package tree, where to add a pipeline, an action, a cloud, an engine or a warehouse, and the code layout rules.
 
 ## Where to go next
 
+- [Quickstart](https://github.com/debussy-labs/debussy/blob/main/docs/quickstart.md): your first pipeline, locally, in a few minutes.
+- [Why Debussy](Why-Debussy): what it solves, and how it compares with orchestrators, ELT tools, CDC and LLMs.
+- [Integrations](Integrations): every orchestrator, engine, platform, warehouse, source and destination, and what is planned.
 - [User's Guide](User's-Guide): install Debussy, define an environment and a pipeline, run it on Airflow or locally.
 - [Environment and data layers](Environment-and-data-layers): the environment file, the platform, every key, and the TRACER layers.
 - [Testing](https://github.com/debussy-labs/debussy/blob/main/docs/testing.md): what CI runs, and how to test a branch by hand.
 - [Contributing Guide](Contributing-Guide): set up a development environment, run the tests and open a pull request.
-- [Examples](https://github.com/debussy-labs/debussy/tree/main/examples): every pipeline type, ready to adapt.
+- [Examples](https://github.com/debussy-labs/debussy/tree/main/examples): every pipeline type, ready to adapt, with [an index](https://github.com/debussy-labs/debussy/blob/main/examples/README.md).
 - [Changelog](https://github.com/debussy-labs/debussy/blob/main/CHANGELOG.md) and [migration guide](https://github.com/debussy-labs/debussy/blob/main/docs/migration.md), for upgrades from 1.x.
 - [Code of Conduct](Code-of-Conduct).
