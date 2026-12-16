@@ -148,33 +148,7 @@ debussy/
 
 ## Code layout rules
 
-These keep the package easy to navigate as it grows. Tests enforce the ones marked (test): `tests/test_code_layout.py` for size, depth and names, `tests/test_provider_registry.py` for what the core names.
-
-**Size and depth.** A folder holds 5 to 15 items, the package is 2 to 4 levels deep, and a module has 200 to 500 lines, 600 at most (test: more than 15 items, more than 4 levels or more than 600 lines fails). The domain beats the size: a small module that is one concept stays on its own, and a split follows the concepts, not the line count.
-
-**Where code goes.**
-
-- `core/model/` is the semantic model, one module per concept (composition, movement, phrase, motif), and nothing specific to a pipeline type.
-- `core/contracts/` is what orchestrators and providers implement: the task contract, one module per family of named actions (`actions/warehouse.py`, `actions/spark.py`...), the table definition and the workflow service.
-- `core/config/` reads the environment and the pipeline YAML; `core/lifecycle.py` has the start and end every pipeline shares.
-- `pipeline/` has one package per pipeline type at its root; a pipeline type uses a folder for a layer (`motif/`, `phrase/`) only when it has more than one module.
-- `orchestrator/local/` stays minimal: no scheduler.
-
-**Names do not repeat their package** (test). No module or package repeats a name already in its import path: `debussy.core.config.environment` holds `ConfigEnvironment` in its `__init__.py` instead of an `environment/environment.py`, and the reverse ETL's movement is `pipeline/reverse_etl/movement.py`, not `pipeline/reverse_etl/movement/reverse_etl.py`. Name a module for what it holds inside its package.
-
-**The core names nothing it does not own** (test). No provider, cloud, warehouse, engine or pipeline type appears in the core's code: providers and engines declare what they add (`WAREHOUSES`, `STORAGE_SCHEMES`, `SCAFFOLD`, `SPARK_RUNNERS`, `ENVIRONMENT`...), and the core reads the declarations. Orchestrators and pipelines import no provider package (test).
-
-**Protocols live with who defines them.** A phrase or motif protocol goes in the package of the consumer that accepts several implementations of it (`debussy.pipeline.<type>.protocols`). When it gets consumers in more than one pipeline type, it moves up to `debussy.core.model` as a generic role.
-
-**Engines.** An engine that runs outside the task (Spark) has an `engines.<name>` section in the environment, declared by its package. An engine that runs in the task's process (pandas) has none: process-wide settings would leak into every other task, and tuning such as a chunk size belongs to the pipeline.
-
-**Named actions.** A motif emits a named action with plain params; each orchestrator implements it with what it has (a provider operator on Airflow where one exists, a Python function locally). A motif that emits neutral actions has a neutral name.
-
-## Architecture decisions
-
-Decisions that shape the architecture, the public interface or the way the project works are recorded as [Architecture Decision Records](https://github.com/debussy-labs/debussy/tree/main/docs/adr) in `docs/adr/`, one file per decision. A pull request that takes such a decision adds a record (Proposed or Accepted), or a new record that supersedes an older one; an accepted record is never rewritten, only its status changes. The [index](https://github.com/debussy-labs/debussy/tree/main/docs/adr#readme) has the template and the lifecycle. Bug fixes and small choices stay in the CHANGELOG and the pull request.
-
-When a change alters what a diagram of [docs/architecture.md](https://github.com/debussy-labs/debussy/blob/main/docs/architecture.md) shows, update the diagram in the same pull request.
+The code layout rules (size and depth, names, where code goes, what the core may name, protocols, engines, named actions) live in the repository, with the code they check: [CODING_STANDARDS.md](https://github.com/debussy-labs/debussy/blob/main/CODING_STANDARDS.md). It also has the rules for secrets, public names and deprecation, tests, style and documentation that reviews check. [GLOSSARY.md](https://github.com/debussy-labs/debussy/blob/main/GLOSSARY.md) defines the project's words.
 
 ## Running pipelines locally
 
