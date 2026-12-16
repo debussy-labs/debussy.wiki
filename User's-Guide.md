@@ -119,10 +119,32 @@ Every composition file has:
 
 - **composition_type**: the type of pipeline (table above). Only YAML files with this key become pipelines.
 - **name**: the name of the composition.
-- **pipeline**: the keys every orchestrator understands: `id`, `description`, `tags`, `schedule`, `timezone`, `start_date`, `end_date`, `max_active_runs`, `retries` and `retry_delay` (seconds). Settings of one orchestrator go under its name: `pipeline.airflow` takes `catchup`, `default_args` or any other DAG argument. On Airflow, the DAG id is `pipeline.id`.
+- **pipeline**: the keys every orchestrator understands: `id`, `description`, `tags`, `schedule`, `timezone`, `start_date`, `end_date`, `max_active_runs`, `retries` and `retry_delay` (seconds). Settings of one orchestrator go under its name: `pipeline.airflow` takes `catchup`, `default_args` or any other DAG argument. On Airflow, the DAG id is `pipeline.id`. See also [one workflow per movement](#one-workflow-per-movement).
 - **movements**: one entry per table or file, with the keys of the pipeline type.
 - **os_env_prefix** (optional): a prefix for the window variables. With `os_env_prefix: MYDB`, the YAML can use `${MYDB_WINDOW_START}` and `${MYDB_WINDOW_END}`, which render as the start and end of the run's data interval.
 - `${DEBUSSY__PIPELINE_FOLDER}` is the folder of the YAML file itself, so a pipeline names its schema files and SQL files next to it.
+
+### One workflow per movement
+
+By default a pipeline is one workflow: on Airflow, one DAG with a task group per movement. With `split_by_movement: true` in `pipeline:`, Debussy builds one workflow per movement instead, with the id `<pipeline id>.<movement name>`:
+
+```yaml
+pipeline:
+  id: sqlite_sakila_ingestion_split
+  split_by_movement: true
+  schedule: "@daily"
+movements:
+  - name: film_actor
+    ...
+  - name: actor
+    ...
+```
+
+This gives the DAGs `sqlite_sakila_ingestion_split.film_actor` and `sqlite_sakila_ingestion_split.actor`. Each table then runs, fails and is rerun on its own: a clear or a backfill of one does not touch the others, a failure in one does not fail the others' runs, and `max_active_runs` applies per table. Use it for ingestions with many tables, or tables that load at very different speeds.
+
+The cost: every workflow gets the same settings from `pipeline:` (there are no per-movement schedules or retries), there is no single run to watch for the whole pipeline, and movements cannot depend on each other. With dozens of tables the DAG list grows fast.
+
+Locally, `debussy validate`, `plan` and `run` handle every movement in turn, or one with `--movement` (see [debussy run](#debussy-run)). The example is [`composition_split.yaml`](https://github.com/debussy-labs/debussy/tree/main/examples/data_ingestion/sqlite_sakila_ingestion).
 
 ### RDBMS ingestion
 
@@ -386,6 +408,7 @@ Two options shared by every command say how to load it:
 | --- | --- | --- |
 | `--env FILE` | The environment YAML | `$DEBUSSY_ENVIRONMENT_FILE`, else the nearest `environment.yaml` (or `.yml`) next to the pipeline or in a parent folder (`debussy env` starts from the current folder) |
 | `--root DIR` | The folder `${DEBUSSY__DAGS_FOLDER}` stands for in the YAML (the Airflow DAGs folder) | `$DEBUSSY__DAGS_FOLDER`, else the current directory |
+| `--movement NAME` | For a pipeline with `split_by_movement: true`, only this movement's workflow (its name, or the workflow id `<pipeline id>.<movement>`) | Every movement, in order |
 
 Exit codes, the same for every command: **0** the pipeline is valid or the run succeeded, **1** it is not valid or the run failed, **2** a usage or loading error (a missing file, a YAML error, a missing dependency).
 
@@ -501,6 +524,8 @@ sqlite_sakila_ingestion: success (8 success). Summary: .debussy/local/runs/sqlit
 | `--only TASK` | Run only the matching tasks; the others are skipped. A task id or a pattern such as `'*.LoadMotif.*'`. Repeatable |
 | `--from TASK` | Run the matching tasks and every task after them. Repeatable |
 | `--resume SUMMARY` | Continue an earlier run from its summary: the same dates, `run_start`, run id and params, with the earlier results kept, so the rerun writes to the same partitions. Without `--only` or `--from`, it reruns the tasks that did not succeed. The summary is updated in place, unless `--summary` is given |
+
+For a pipeline with `split_by_movement: true`, `debussy run` runs each movement's workflow in turn, in the same process, each with its own summary under `runs/<pipeline id>.<movement>/`; a failed movement does not stop the next one, and the command exits with 1 if any failed. Task ids and summaries belong to one movement's workflow, so `--only`, `--from` and `--summary` need `--movement`; `--resume` picks the movement of its summary.
 
 ```bash
 debussy run pipeline.yaml --only '*.rdbms_to_raw_vault' --logical-date 2026-01-01 --data-interval-end 2026-01-02
