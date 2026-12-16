@@ -129,6 +129,8 @@ Debussy 2.0 is a single package, [`debussy`](https://github.com/debussy-labs/deb
 
 Contributors: the [Contributing Guide](Contributing-Guide#code-structure) has the package tree, where to add a pipeline, an action, a cloud, an engine or a warehouse, and the code layout rules.
 
+In more detail: [docs/architecture.md](https://github.com/debussy-labs/debussy/blob/main/docs/architecture.md) draws the packages, the semantic model, the environment and how a pipeline is built and run, and the [Architecture Decision Records](https://github.com/debussy-labs/debussy/tree/main/docs/adr) explain why Debussy is built this way.
+
 ## Where to go next
 
 - [Quickstart](https://github.com/debussy-labs/debussy/blob/main/docs/quickstart.md): your first pipeline, locally, in a few minutes.
@@ -138,6 +140,7 @@ Contributors: the [Contributing Guide](Contributing-Guide#code-structure) has th
 - [Environment and data layers](Environment-and-data-layers): the environment file, the platform, every key, and the TRACER layers.
 - [Testing](https://github.com/debussy-labs/debussy/blob/main/docs/testing.md): what CI runs, and how to test a branch by hand.
 - [Contributing Guide](Contributing-Guide): set up a development environment, run the tests and open a pull request.
+- [Architecture](https://github.com/debussy-labs/debussy/blob/main/docs/architecture.md) and [decision records](https://github.com/debussy-labs/debussy/tree/main/docs/adr): how Debussy is built, and why.
 - [Examples](https://github.com/debussy-labs/debussy/tree/main/examples): every pipeline type, ready to adapt, with [an index](https://github.com/debussy-labs/debussy/blob/main/examples/README.md).
 - [Changelog](https://github.com/debussy-labs/debussy/blob/main/CHANGELOG.md) and [migration guide](https://github.com/debussy-labs/debussy/blob/main/docs/migration.md), for upgrades from 1.x.
 - [Code of Conduct](Code-of-Conduct).

@@ -68,6 +68,16 @@ flowchart LR
 - **Enhanced**: business rules and enrichment, built the same way, in `refined_dataset`.
 - **Reverse ETL**: a query writes a result table in `reverse_etl_dataset` (replacing the run date's partition, so a rerun does not duplicate rows), a snapshot of it goes to `temp_dataset`, and the snapshot is extracted to files in `reverse_etl_bucket`, then delivered to a database, an SFTP server or storage.
 
+The layer names and the key names differ on purpose: the keys keep the dataset names data teams already use.
+
+| TRACER layer | Keys |
+|---|---|
+| Transient | `landing_bucket` |
+| Raw | `raw_vault_bucket`, `raw_dataset` |
+| Clean | `trusted_dataset` |
+| Enhanced | `refined_dataset` |
+| Reverse ETL | `reverse_etl_dataset`, `temp_dataset`, `reverse_etl_bucket` |
+
 Outside Debussy: data catalog, lineage, observability and Data Vault modeling belong to the platform around it, not to the framework.
 
 ## The file
