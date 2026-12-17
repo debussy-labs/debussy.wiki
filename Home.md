@@ -70,7 +70,7 @@ flowchart LR
   classDef usecase fill:#ffffff,stroke:#94a3b8,color:#0f172a
   class eng,plat,sched,contrib actor
   class uc1,uc2,uc3,uc4,uc5,uc6,uc7 usecase
-  style debussy fill:#f8fafc,stroke:#4f46e5,stroke-dasharray:4 4
+  style debussy fill:none,stroke:#6366f1,stroke-dasharray:4 4,color:#6366f1
 ```
 
 - **Data engineers** write pipelines, check them and run or reprocess them: see the [User's Guide](User's-Guide) and the [Quickstart](https://github.com/debussy-labs/debussy/blob/main/docs/quickstart.md). Those coming from 1.x start with the [migration guide](https://github.com/debussy-labs/debussy/blob/main/docs/migration.md).
