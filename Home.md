@@ -37,6 +37,47 @@ Debussy ships three types of pipelines:
 - **Data transformation**: dbt projects.
 - **Reverse ETL**: from the warehouse back to a database (MySQL, PostgreSQL, SQL Server, SQLite; with pandas, in batches, or with Spark) or to files (Cloud Storage, S3, ADLS, SFTP, a local path; Azure Blob Storage on Airflow).
 
+### Who uses Debussy
+
+```mermaid
+flowchart LR
+  eng["👩‍💻<br/><b>Data engineer</b>"]
+  plat["🏗️<br/><b>Platform owner</b>"]
+  sched["⏰<br/><b>Scheduler</b><br/><small>Airflow, cron, CI</small>"]
+  contrib["🤝<br/><b>Contributor</b>"]
+
+  subgraph debussy["🎼 Debussy"]
+    direction TB
+    uc1(["✍️ Write a pipeline<br/><small>YAML or Python</small>"])
+    uc2(["🔍 Check and preview it<br/><small>validate, plan</small>"])
+    uc3(["▶️ Run it<br/><small>debussy run, Airflow DAG</small>"])
+    uc4(["🔁 Test or reprocess<br/><small>--only, --from, --resume</small>"])
+    uc5(["☁️ Describe the data platform<br/><small>init, env check, env create</small>"])
+    uc6(["⬆️ Upgrade from 1.x<br/><small>migrate</small>"])
+    uc7(["🧩 Add a provider, engine<br/>or pipeline type"])
+  end
+
+  eng --- uc1
+  eng --- uc2
+  eng --- uc4
+  eng --- uc6
+  plat --- uc6
+  plat --- uc5
+  sched --- uc3
+  contrib --- uc7
+
+  classDef actor fill:#eef2ff,stroke:#4f46e5,stroke-width:2px,color:#1e1b4b
+  classDef usecase fill:#ffffff,stroke:#94a3b8,color:#0f172a
+  class eng,plat,sched,contrib actor
+  class uc1,uc2,uc3,uc4,uc5,uc6,uc7 usecase
+  style debussy fill:#f8fafc,stroke:#4f46e5,stroke-dasharray:4 4
+```
+
+- **Data engineers** write pipelines, check them and run or reprocess them: see the [User's Guide](User's-Guide) and the [Quickstart](https://github.com/debussy-labs/debussy/blob/main/docs/quickstart.md). Those coming from 1.x start with the [migration guide](https://github.com/debussy-labs/debussy/blob/main/docs/migration.md).
+- **Platform owners** describe the cloud, the warehouse and the layers once, in the [environment file](Environment-and-data-layers).
+- **Schedulers** (Airflow, cron, CI) run the pipelines on a schedule: see [deploying to Airflow](User's-Guide#deploying-to-airflow) or `debussy run` in [local runs](https://github.com/debussy-labs/debussy/blob/main/docs/local.md).
+- **Contributors** add providers, engines and pipeline types: see the [Contributing Guide](Contributing-Guide).
+
 ### History of Debussy
 
 Debussy evolved out of data engineering work that the Dotz Big Data team began in 2019. In 2021 it matured with new features and an extensive refactoring, and it became the way every data team at Dotz built pipelines, with a dramatic improvement in delivery time and cost.
