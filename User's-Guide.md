@@ -38,7 +38,7 @@ Debussy is on [PyPI](https://pypi.org/project/debussy/). The base package (`pip 
 | `nocloud` | `duckdb` | Running with no cloud: a local folder for storage and a DuckDB file for the warehouse |
 | `actian`, `actian-jdbc` | `pyodbc` (with the Actian Client's ODBC driver), or `JPype1` (with Java) | The Actian warehouse and Ingres sources, over ODBC or JDBC |
 | `spark` | `pyspark` (with Java 17 or 21) | The Spark engine's `local` runner |
-| `dbt` | `dbt-bigquery` | dbt transformation pipelines |
+| `dbt`, `dbt-duckdb` | `dbt-core` with `dbt-bigquery`, or with `dbt-duckdb` and DuckDB | dbt transformation pipelines, on Airflow and with `debussy run` |
 | `mysql`, `postgresql`, `mssql` | The database driver (`PyMySQL`, `psycopg`, `pymssql`) | RDBMS sources ingested with pandas and reverse ETL destinations, locally and as the Airflow fallback |
 | `airflow-mysql`, `airflow-postgresql`, `airflow-mssql` | `airflow`, the driver and the database's Airflow provider | The same databases on Airflow, through the provider's hook |
 | `sftp`, `airflow-sftp` | `paramiko`; with `airflow-sftp`, Airflow and its SFTP provider | Reverse ETL to SFTP |
@@ -210,7 +210,7 @@ movements:
 
 Templates use Airflow 3 names: `logical_date`, `data_interval_start`, `data_interval_end`, `params`. Build raw vault paths with `run_start` (when the run started) rather than `dag_run.start_date`: clearing tasks of a finished run keeps the same path.
 
-Transformation compositions have one movement per dbt project; see the [`sakila_transformation`](https://github.com/debussy-labs/debussy/tree/main/examples/data_transformation/sakila_transformation) example.
+Transformation compositions have one movement per dbt project and run `dbt run` on it, on Airflow and with `debussy run`; see the [`sakila_transformation`](https://github.com/debussy-labs/debussy/tree/main/examples/data_transformation/sakila_transformation) example (BigQuery) and [`duckdb_sakila_transformation`](https://github.com/debussy-labs/debussy/tree/main/examples/data_transformation/duckdb_sakila_transformation) (DuckDB, no cloud). `select` chooses the models (`models` is its deprecated name); `data` and `schema` are refused, since dbt 1.0 removed them. The profile can leave out what Debussy knows: the BigQuery credentials of the connection, or the DuckDB warehouse file. The project's tests do not run in the pipeline: run `dbt test` or `dbt build` in the project's folder. Details in the [local runs guide](https://github.com/debussy-labs/debussy/blob/main/docs/local.md#dbt-transformations).
 
 The keys of earlier versions (`dag_parameters` with `dag_id`; `ingestion_parameters`, `transformation_parameters` and `extraction_movements`; `extraction_engine`, `load_engine`, `spark_config` and `dataproc_config`; `source_type`, `source_name`, `source_connection` and `secret_manager_uri`; `gcs_partition_schema`) still work, with a deprecation warning, until 3.0. `debussy migrate` rewrites them.
 
@@ -427,8 +427,8 @@ sqlite_sakila_ingestion: valid, 8 tasks can run locally
 When a task cannot run locally, it names the task and the reason, and exits with 1:
 
 ```text
-sakila_transformation: 1 problem(s), it cannot run locally:
-  TransformationMovement.WarehouseTransformationPhrase.dbt_run: no local implementation of action 'dbt.run'
+<pipeline>: 1 problem(s), it cannot run locally:
+  <task id>: no local implementation of action '<action>'
 ```
 
 A loading error (exit code 2) means the pipeline could not be built at all, for example a missing file, a YAML error or an environment in the flat layout of earlier versions.
@@ -584,7 +584,6 @@ Source connections can also be secrets (`source.connection`: Secret Manager, `en
 
 `debussy validate` names the tasks the local orchestrator cannot run:
 
-- dbt transformations (`dbt.run`).
 - Reverse ETL to Azure Blob Storage (`destination_type: azure_blob`).
 - The BigQuery ingestion examples, whose source is a BigQuery query, need BigQuery.
 

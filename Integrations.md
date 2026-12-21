@@ -16,9 +16,9 @@ What Debussy works with today, with the limits worth knowing, and what is planne
 | --- | --- | --- |
 | pandas | Supported, the default | RDBMS extraction and reverse ETL loads, inside the task. The whole extraction result is held in memory. Base install. |
 | Spark | Supported | RDBMS extraction and reverse ETL loads over JDBC, for MySQL, PostgreSQL, SQL Server, SQLite and Ingres. Runners: `local` (`spark-submit` on the task's machine, any platform; extra `spark` and Java 17 or 21), `dataproc` and `dataproc_serverless` (Google Cloud). |
-| dbt | Supported, with limits | `dbt_transformation` pipelines, on BigQuery and on Airflow only (extra `dbt`, which installs `dbt-bigquery`). |
+| dbt | Supported | `dbt_transformation` pipelines run `dbt run` (dbt 1.10 and later), on Airflow and with `debussy run`, on BigQuery (extra `dbt`) and DuckDB (extra `dbt-duckdb`). Not on Actian: there is no dbt adapter. |
 | Spark on EMR | Planned | The next Spark runner. |
-| dbt in `debussy run`, dbt v2, SQLMesh, a native SQL engine | Planned / under evaluation | |
+| dbt v2, one task per dbt model, SQLMesh, a native SQL engine | Planned / under evaluation | [#121](https://github.com/debussy-labs/debussy/issues/121) |
 | polars | Planned | |
 
 ## Platforms

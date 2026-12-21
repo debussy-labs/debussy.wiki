@@ -96,7 +96,7 @@ Debussy persists¹ the data after each step, so it favours ELT (extract, load, t
 
 - **Data ingestion** extracts the source data and writes it, unchanged, to the **raw vault** (the storage side of the Raw layer) as Parquet each time it is loaded (duplicating data when needed). Only the adjustments the Parquet format requires are made. The files are then loaded into the **raw tables** in the warehouse, without the duplicated processing (the data may still have duplicates). Every row gets metadata columns: the load window, the logical date, the ingestion time and an MD5 `_hash_key` of the row.
 - **Reverse ETL** extracts data from the warehouse into the reverse ETL dataset, where it is persisted after the transformations. It is then written to storage in the format closest to what the destination receives: the CSV file sent to an SFTP server, the JSON body of a REST call, or the SQL that inserts the records into another database.
-- **Data transformation** runs dbt projects (`dbt-bigquery`), which build the Clean and Enhanced layers.
+- **Data transformation** runs dbt projects (`dbt-bigquery` or `dbt-duckdb`), which build the Clean and Enhanced layers.
 
 ¹ Persisted data can be discarded later. For example, after 6 months it can move to cheaper storage, and after 2 years it can be removed from a layer.
 
@@ -164,7 +164,7 @@ flowchart TB
     local --> runtime
 ```
 
-Not every combination exists yet: dbt runs on Airflow only, Azure Blob Storage is an Airflow-only destination, Spark runs on Dataproc or locally (EMR is next), and DuckDB on Airflow runs in the task with the fallback operator, so keep it for development (see the [local runs guide](https://github.com/debussy-labs/debussy/blob/main/docs/local.md)).
+Not every combination exists yet: dbt runs on BigQuery and DuckDB, Azure Blob Storage is an Airflow-only destination, Spark runs on Dataproc or locally (EMR is next), and DuckDB on Airflow runs in the task with the fallback operator, so keep it for development (see the [local runs guide](https://github.com/debussy-labs/debussy/blob/main/docs/local.md)).
 
 Debussy 2.0 is a single package, [`debussy`](https://github.com/debussy-labs/debussy). The former `debussy_airflow` library is no longer needed: its operators and hooks now live in `debussy.orchestrator.airflow` and in the Airflow side of each provider. The core imports no orchestrator, engine or cloud SDK, and the orchestrators and pipelines import no provider package: each provider declares what it offers, and the orchestrators read those declarations. Each orchestrator, cloud and database driver is an [extra](User's-Guide#installation), so you install only what your platform uses.
 
