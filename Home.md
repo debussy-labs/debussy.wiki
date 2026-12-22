@@ -129,7 +129,7 @@ flowchart TB
     end
 
     subgraph airflow["Orchestrator: Airflow"]
-        provider_op["Provider operators<br/>BigQuery, Dataproc, storage transfers,<br/>declared by each provider in its airflow.py"]
+        provider_op["Provider operators<br/>BigQuery, Dataproc, storage transfers,<br/>in orchestrator/airflow/integrations"]
         own_op["Debussy operators on provider hooks<br/>RdbmsToStorage, StorageToRdbms, StorageToStorage"]
         fallback["DebussyActionOperator<br/>fallback when a provider is missing or declares<br/>no operators (DuckDB, Actian): runs the local function in the task"]
     end
@@ -166,7 +166,7 @@ flowchart TB
 
 Not every combination exists yet: dbt runs on BigQuery and DuckDB, Azure Blob Storage is an Airflow-only destination, Spark runs on Dataproc or locally (EMR is next), and DuckDB on Airflow runs in the task with the fallback operator, so keep it for development (see the [local runs guide](https://github.com/debussy-labs/debussy/blob/main/docs/local.md)).
 
-Debussy 2.0 is a single package, [`debussy`](https://github.com/debussy-labs/debussy). The former `debussy_airflow` library is no longer needed: its operators and hooks now live in `debussy.orchestrator.airflow` and in the Airflow side of each provider. The core imports no orchestrator, engine or cloud SDK, and the orchestrators and pipelines import no provider package: each provider declares what it offers, and the orchestrators read those declarations. Each orchestrator, cloud and database driver is an [extra](User's-Guide#installation), so you install only what your platform uses.
+Debussy 2.0 is a single package, [`debussy`](https://github.com/debussy-labs/debussy). The former `debussy_airflow` library is no longer needed: its operators and hooks now live in `debussy.orchestrator.airflow`. The core imports no orchestrator, engine or cloud SDK, and the pipelines and the orchestrators import no provider package (Airflow's `integrations/` aside): each provider declares what it offers, and the orchestrators read those declarations. Each orchestrator, cloud and database driver is an [extra](User's-Guide#installation), so you install only what your platform uses.
 
 Contributors: the [Contributing Guide](Contributing-Guide#code-structure) has the package tree, where to add a pipeline, an action, a cloud, an engine or a warehouse, and the code layout rules.
 
