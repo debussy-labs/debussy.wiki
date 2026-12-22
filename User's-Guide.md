@@ -269,10 +269,11 @@ composition = ConfigRdbmsDataIngestion(
             extract_connection_id="google_cloud_debussy",
             extraction_query="SELECT category_id, name, last_update FROM sakila.category",
             raw_table_definition={
+                "type_system": "iso",
                 "fields": [
-                    {"name": "category_id", "data_type": "INT64"},
-                    {"name": "name", "data_type": "STRING"},
-                    {"name": "last_update", "data_type": "TIMESTAMP"},
+                    {"name": "category_id", "data_type": "BIGINT"},
+                    {"name": "name", "data_type": "VARCHAR"},
+                    {"name": "last_update", "data_type": "TIMESTAMP WITH TIME ZONE"},
                 ]
             },
             data_partitioning={
@@ -291,36 +292,37 @@ The `debussy` command takes such a pipeline as `path/to/file.py:name` (see [Choo
 Table schema definition
 =======================
 
-Each table to ingest needs a schema file, with [BigQuery data types](https://cloud.google.com/bigquery/docs/reference/standard-sql/data-types). The fields that start with an underscore are metadata that the ingestion fills in, used for partitioning and deduplication:
+Each table to ingest needs a schema file, with ISO SQL column types (`type_system: iso`). [Column types](https://github.com/debussy-labs/debussy/blob/main/docs/contract.md#column-types) lists them and what each warehouse makes of them. A file without `type_system` is read with the BigQuery names of Debussy 1.x, with a deprecation warning, until 3.0; `debussy migrate` rewrites it. The fields that start with an underscore are metadata that the ingestion fills in, used for partitioning and deduplication:
 
 ```yaml
+type_system: iso
 fields:
   - name: id
-    data_type: INT64
+    data_type: BIGINT
     description: ID of the user
   - name: name
-    data_type: STRING
+    data_type: VARCHAR
     description: Name of the user
   - name: updated
-    data_type: TIMESTAMP
+    data_type: TIMESTAMP WITH TIME ZONE
     description: The last time the user record was updated
   - name: _load_flag
-    data_type: STRING
+    data_type: VARCHAR
     description: incr = incremental data ingestion; full = full data ingestion
   - name: _ts_window_start
-    data_type: TIMESTAMP
+    data_type: TIMESTAMP WITH TIME ZONE
     description: Ingestion window start at source timezone
   - name: _ts_window_end
-    data_type: TIMESTAMP
+    data_type: TIMESTAMP WITH TIME ZONE
     description: Ingestion window end at source timezone
   - name: _ts_logical
-    data_type: TIMESTAMP
+    data_type: TIMESTAMP WITH TIME ZONE
     description: The run logical date
   - name: _ts_ingestion
-    data_type: TIMESTAMP
+    data_type: TIMESTAMP WITH TIME ZONE
     description: Clock time when the ingestion run started
   - name: _hash_key
-    data_type: STRING
+    data_type: VARCHAR
     description: An MD5 surrogate hash key used to uniquely identify each record of the source
 partitioning:
   field: _ts_window_start
