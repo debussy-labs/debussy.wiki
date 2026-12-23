@@ -101,8 +101,8 @@ src/debussy/
 ├── registry/           # the names of the packages below, and how to read what they
 │                       #   declare: providers.py, engines.py, pipelines.py,
 │                       #   orchestrators.py; it imports none of them
-├── routing/            # neutral routers that read the declarations: warehouse, spark,
-│                       #   storage, resources (debussy env check / create)
+├── routing/            # neutral routers that read the declarations: warehouse, rdbms,
+│                       #   spark, storage, resources (debussy env check / create)
 ├── connections/        # a connection's settings, secrets (secrets.py), credentials
 │                       #   staged for remote jobs (staged.py), the connections of the
 │                       #   running task's orchestrator (orchestrated.py), database
@@ -121,7 +121,8 @@ src/debussy/
 │   │   ├── operators/  #     Debussy's own operators: lifecycle, rdbms, staging, storage,
 │   │   │               #     credentials, dbt
 │   │   └── integrations/  #  one module per provider with something only Airflow has:
-│   │                   #     gcp, aws, azure, sftp (operators, hooks, connections)
+│   │                   #     gcp, aws, azure, sftp (operators, hooks, connections), and
+│   │                   #     rdbms (the connections of the relational databases)
 │   └── local/          #   in-process runs, used by the debussy command (base install)
 ├── pipeline/           # the pipelines Debussy ships, one package per pipeline type
 │   ├── data_ingestion/ #   BigQuery and RDBMS sources to the warehouse: composition/,
@@ -140,6 +141,9 @@ src/debussy/
     ├── platform/       #   data platforms on any cloud:
     │   └── actian/     #     Ingres sources and the Actian warehouse (data_platform/),
     │                   #     over ODBC or JDBC (extras: actian, actian-jdbc)
+    ├── database/       #   databases; the relational ones have an entry: drivers, read-only
+    │                   #     session, upsert, column types (dialect.py, types.py):
+    │                   #     mysql/, postgresql/, mssql/, sqlite/
     └── transfer/       #   ways to move files that are no cloud's storage:
         └── sftp/       #     SFTP with paramiko (extra: sftp)
 ```
@@ -148,10 +152,11 @@ src/debussy/
 
 - A pipeline type or a motif goes in `pipeline/`, one package per pipeline type (see [Code layout rules](#code-layout-rules)). Motifs describe their work as `TaskSpec` objects (`debussy.core.contracts.tasks`): a Python callable, or a named action such as `warehouse.load`. Each family of actions has a contract module in `debussy.core.contracts.actions` (`warehouse`, `spark`, `storage`, `rdbms`, `credentials`, `dbt`) with the action names and their params; a new pipeline type is declared in `COMPOSITION_TYPES`, in the `__init__` of its pipeline package, and a new package is named in the entry points `debussy.pipelines` (`pyproject.toml`). Motifs that emit neutral actions have neutral names (`LoadStorageToTableMotif`, `CreateTableMotif`, `WarehouseQueryMotif`...).
 - A new family of actions gets its contract module in `core/contracts/actions/`. A named action is implemented once per orchestrator: locally as a callable, usually from a provider (`LOCAL_ACTIONS` in the provider package, collected by `orchestrator/local/actions.py`), and on Airflow as an operator. A cloud action's operator is declared in its integration (`orchestrator/airflow/integrations/<provider>.py`: `OPERATOR_ACTIONS` and `FACTORIES`), which `orchestrator/airflow/tasks/actions.py` collects; cloud-neutral actions are declared there directly, with their operators in `orchestrator/airflow/operators/`.
-- A provider goes in `provider/<kind>/<name>/` (`cloud/`, `platform/`, `transfer/`; a new kind, such as `api/` for web API sources, adds its package) with its extra, and in the entry points `debussy.providers` (`pyproject.toml`; install the clone again after changing them). Its `__init__` declares what it offers, and the routers, the core and the orchestrators read those declarations, so they name no provider: `FILE_SYSTEMS` and `BUCKETS` (its storage, for runs and for `debussy env`), `STORAGE_SCHEMES` and `BUCKET_URIS` (its URIs), `SCAFFOLD` (its `debussy init` questions), `WAREHOUSES`, `WAREHOUSE_LOAD_SCHEMES` and `WAREHOUSE_CONNECTIONS` (a warehouse and what it reads), `SPARK_RUNNERS` and `SPARK_STORAGE` (Spark), `SECRET_STORES`, `STORAGE_DESTINATIONS`, `LOCAL_ACTIONS` and `EXTRAS`. The docstring of `debussy.provider` lists them all. A provider imports no orchestrator: what only Airflow has for it goes in `orchestrator/airflow/integrations/<provider>.py`, named in the entry points `debussy.airflow_integrations`, and it reads the connections Airflow keeps through `debussy.connections.orchestrated`.
+- A provider goes in `provider/<kind>/<name>/` (`cloud/`, `platform/`, `database/`, `transfer/`; a new kind, such as `api/` for web API sources, adds its package) with its extra, and in the entry points `debussy.providers` (`pyproject.toml`; install the clone again after changing them). Its `__init__` declares what it offers, and the routers, the core and the orchestrators read those declarations, so they name no provider: `FILE_SYSTEMS` and `BUCKETS` (its storage, for runs and for `debussy env`), `STORAGE_SCHEMES` and `BUCKET_URIS` (its URIs), `SCAFFOLD` (its `debussy init` questions), `WAREHOUSES`, `WAREHOUSE_LOAD_SCHEMES` and `WAREHOUSE_CONNECTIONS` (a warehouse and what it reads), `RDBMS` (relational databases), `SPARK_RUNNERS` and `SPARK_STORAGE` (Spark), `SECRET_STORES`, `STORAGE_DESTINATIONS`, `LOCAL_ACTIONS` and `EXTRAS`. The docstring of `debussy.provider` lists them all. A provider imports no orchestrator: what only Airflow has for it goes in `orchestrator/airflow/integrations/<provider>.py`, named in the entry points `debussy.airflow_integrations`, and it reads the connections Airflow keeps through `debussy.connections.orchestrated`.
 - An engine goes in `engine/<engine>/`. An engine that runs outside the task, on a runner, is named in the entry points `debussy.engines` (`pyproject.toml`) and declares its `engines.<name>` section (`ENVIRONMENT`) and its `debussy init` questions (`SCAFFOLD`); the providers declare its runners (Spark: `SPARK_RUNNERS`, with the platform each runs on). The core names no engine.
 - A provider, an engine or a pipeline type can also be a distribution of its own, with the same declarations, named in the same entry points of its `pyproject.toml`. The interface is provisional: [docs/contract.md](https://github.com/debussy-labs/debussy/blob/main/docs/contract.md#extending-debussy) shows how.
 - A warehouse implements the five `warehouse.*` actions of `debussy.core.contracts.actions.warehouse` in `<provider>/<product>/warehouse.py` (BigQuery in `cloud/gcp/bigquery/warehouse.py`, Actian in `platform/actian/data_platform/warehouse.py`), declared in the provider's `WAREHOUSES` (and, for Airflow operators, `AIRFLOW_WAREHOUSES` in its integration). It may also define `schema_exists` and `create_schema` for `debussy env`. A cloud's warehouse goes in that cloud's provider (Redshift in `cloud/aws/redshift/`), a cloud-agnostic one in a platform of its own (`platform/snowflake/`). `debussy.routing.warehouse` explains the steps. Without Airflow operators, its actions run in the task with `DebussyActionOperator`.
+- A relational database goes in `provider/database/<name>/`, or in its platform's package (Ingres in `platform/actian/`). Its entry, the module named in `RDBMS`, has the aliases, drivers, JDBC, read-only session, upsert and the two column type maps (ISO SQL to native, and native to ISO); without an upsert, it is only a source. On Airflow, the type of its connections is in `orchestrator/airflow/integrations/rdbms.py` (`RDBMS_CONNECTION_TYPES`). The docstring of `debussy.routing.rdbms` explains the steps. A NoSQL database, such as MongoDB, would also go in `provider/database/<name>/`, but with a declaration and a router of its own: an `RDBMS` entry has SQL, JDBC and column types.
 - On Airflow, a cloud action whose provider is not installed (or with `DEBUSSY__AIRFLOW__USE_PROVIDER_OPERATORS=false`) runs its local function inside the task (`DebussyActionOperator`), with the Airflow connection's credentials and a warning; it needs the cloud's client libraries and loses deferrable mode, job links, job cancellation and OpenLineage.
 
 ## Code layout rules
