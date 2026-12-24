@@ -14,7 +14,7 @@ The environment file describes one data platform: the cloud it runs on, its ware
 
 ## Where the file comes from
 
-`debussy init` writes it for you. It asks for the platform (`gcp`, `aws`, `azure`, or `none` for local folders and DuckDB), the cloud's project or account, the warehouse (only the ones that read the platform's storage) and where each layer lives, with a default for each question: press Enter to accept it.
+`debussy init` writes it for you, and `debussy new project` writes it inside a [new project folder](User's-Guide#debussy-new). It asks for the platform (`gcp`, `aws`, `azure`, or `none` for local folders and DuckDB), the cloud's project or account, the warehouse (only the ones that read the platform's storage) and where each layer lives, with a default for each question: press Enter to accept it.
 
 ```bash
 debussy init
@@ -27,7 +27,7 @@ debussy init --set platform=none --no-input
 
 Who reads it:
 
-- **The `debussy` command**: `--env FILE`; without it, `$DEBUSSY_ENVIRONMENT_FILE`; without that, the nearest `environment.yaml` (or `.yml`) next to the pipeline or in a parent folder (`debussy env` starts from the current folder).
+- **The `debussy` command**: `--env FILE`; without it, `$DEBUSSY_ENVIRONMENT_FILE`; without that, the nearest `environment.yaml` (or `.yml`) next to the pipeline or in a parent folder, else in the current folder or a parent (`debussy env` starts from the current folder).
 - **Airflow**: `load_dags(globals(), pipelines_dir="pipelines", environment_file="pipelines/environment.yaml")`.
 
 Loading the environment exports every key as a variable `DEBUSSY__<KEY>` (`DEBUSSY__PROJECT`, `DEBUSSY__RAW_DATASET`, `DEBUSSY__RAW_VAULT_BUCKET`...), which compositions read as `${DEBUSSY__<KEY>}` and dbt profiles as `{{ env_var('DEBUSSY__RAW_DATASET') }}`. The bucket variables hold URIs (`gs://my-bucket/raw_vault`), so pipelines write `${DEBUSSY__ARTIFACT_BUCKET}/path`. The [examples](https://github.com/debussy-labs/debussy/tree/main/examples) run on your platform after `debussy init`, with no other change.

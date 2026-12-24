@@ -68,7 +68,7 @@ dags/
     └── mysql_mydb_ingestion/
 ```
 
-`debussy init` writes it, asking for each value with a default:
+[`debussy new project`](#debussy-new) creates a project with the environment file in its root, next to `pipelines/` and `dags/`, and `debussy new pipeline` adds pipelines to it, with the table definitions read from the source. `debussy init` writes the environment file alone, asking for each value with a default:
 
 ```bash
 debussy init pipelines/environment.yaml --set project=my-gcp-project
@@ -292,7 +292,7 @@ The `debussy` command takes such a pipeline as `path/to/file.py:name` (see [Choo
 Table schema definition
 =======================
 
-Each table to ingest needs a schema file, with ISO SQL column types (`type_system: iso`). [Column types](https://github.com/debussy-labs/debussy/blob/main/docs/contract.md#column-types) lists them and what each warehouse makes of them. A file without `type_system` is read with the BigQuery names of Debussy 1.x, with a deprecation warning, until 3.0; `debussy migrate` rewrites it. The fields that start with an underscore are metadata that the ingestion fills in, used for partitioning and deduplication:
+Each table to ingest needs a schema file, with ISO SQL column types (`type_system: iso`). [`debussy schema generate`](#debussy-schema) writes it from the source. [Column types](https://github.com/debussy-labs/debussy/blob/main/docs/contract.md#column-types) lists them and what each warehouse makes of them. A file without `type_system` is read with the BigQuery names of Debussy 1.x, with a deprecation warning, until 3.0; `debussy migrate` rewrites it. The fields that start with an underscore are metadata that the ingestion fills in, used for partitioning and deduplication:
 
 ```yaml
 type_system: iso
@@ -371,6 +371,8 @@ Local runs suit development, CI, demos and small jobs. Scheduling, catchup and p
 
 | Command | What it does | Changes data? |
 | --- | --- | --- |
+| [`debussy new`](#debussy-new) | `project`: creates a project folder; `pipeline`: creates a pipeline in it, from the source's tables | No, it writes files only |
+| [`debussy schema`](#debussy-schema) | `generate`: writes an ingestion's table definitions from the source; `check`: compares them with it | No, it writes files only |
 | [`debussy init`](#debussy-init) | Writes a new environment file, asking for its values | No |
 | [`debussy env`](#debussy-env) | `check`: lists the environment's buckets and schemas and which exist; `create`: creates the missing ones, after asking | `create` only |
 | [`debussy plan`](#debussy-plan) | Prints the tasks in the order they run, as a list, a tree or a graph | No |
@@ -379,6 +381,25 @@ Local runs suit development, CI, demos and small jobs. Scheduling, catchup and p
 | [`debussy migrate`](#debussy-migrate) | Rewrites a 1.x project (pipelines, DAG files, environment) for 2.0 | With `--write` only |
 
 `debussy -h` (also `--help`, or `debussy` alone) lists the commands, `debussy <command> -h` lists a command's options, and `debussy -v` (`--version`) prints the installed version.
+
+### debussy new
+
+```bash
+debussy new project my-project
+cd my-project
+debussy new pipeline mysql_mydb_ingestion --source my_database --tables customer,orders
+```
+
+`new project` asks the questions of [`debussy init`](#debussy-init) and creates the environment file, the `pipelines` folder, a README and, with `--set airflow=yes`, the DAGs file. `new pipeline` creates `pipelines/<id>/`: an `rdbms_ingestion` is written from the source's tables, with their table definitions, and a reverse ETL from a template, to review. `--source` is the source's connection id (`DEBUSSY__CONNECTION__<ID>`) or a secret URI. What is not given as an option is asked; `--no-input` takes the defaults, and only `--force` overwrites files. No command writes a secret. All options: [A new project and its pipelines](https://github.com/debussy-labs/debussy/blob/main/docs/local.md#a-new-project-and-its-pipelines).
+
+### debussy schema
+
+```bash
+debussy schema generate PIPELINE [--movement NAME] [--force]
+debussy schema check PIPELINE [--movement NAME]
+```
+
+For `rdbms_ingestion` pipelines. `generate` writes the table definition of each movement from the source. `check` compares the definitions with the source and exits with **0** when they match, **1** when they differ and **2** when one cannot be read, so it fits a CI job. See [Table definitions from the source](https://github.com/debussy-labs/debussy/blob/main/docs/local.md#table-definitions-from-the-source).
 
 ### debussy init
 
@@ -408,7 +429,7 @@ Two options shared by every command say how to load it:
 
 | Option | Meaning | Default |
 | --- | --- | --- |
-| `--env FILE` | The environment YAML | `$DEBUSSY_ENVIRONMENT_FILE`, else the nearest `environment.yaml` (or `.yml`) next to the pipeline or in a parent folder (`debussy env` starts from the current folder) |
+| `--env FILE` | The environment YAML | `$DEBUSSY_ENVIRONMENT_FILE`, else the nearest `environment.yaml` (or `.yml`) next to the pipeline or in a parent folder, else in the current folder or a parent (`debussy env` starts from the current folder) |
 | `--root DIR` | The folder `${DEBUSSY__DAGS_FOLDER}` stands for in the YAML (the Airflow DAGs folder) | `$DEBUSSY__DAGS_FOLDER`, else the current directory |
 | `--movement NAME` | For a pipeline with `split_by_movement: true`, only this movement's workflow (its name, or the workflow id `<pipeline id>.<movement>`) | Every movement, in order |
 
@@ -513,7 +534,7 @@ Set `--data-interval-end` for incremental pipelines: with the default, the windo
 
 **How it runs.** A task's return value is passed on to later tasks (`ti.xcom_pull` by task id). A failed task is retried as many times as its `retries` say, with `--retry-delay SECONDS` between attempts. After the first failure no other task runs, except cleanup tasks marked `always_run` (such as deleting a Dataproc cluster). Logs are `key=value` lines on stderr; `-q` keeps only warnings and errors.
 
-**The run summary.** Every run writes a JSON summary to `.debussy/local/runs/<pipeline>/<run id>.json` (the local home, `DEBUSSY__LOCAL__HOME` moves it) (or `--summary FILE`): the run's dates, `run_start`, params, and each task's state, attempts, times, result and error. The last line of the output says where:
+**The run summary.** Every run writes a JSON summary to `.debussy/local/runs/<pipeline>/<run id>.json` in the project root, the folder of the environment file (the local home, `DEBUSSY__LOCAL__HOME` moves it) (or `--summary FILE`): the run's dates, `run_start`, params, and each task's state, attempts, times, result and error. The last line of the output says where:
 
 ```text
 sqlite_sakila_ingestion: success (8 success). Summary: .debussy/local/runs/sqlite_sakila_ingestion/local__2026-12-03T18-35-32.323063-00-00.json
